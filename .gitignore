@@ -1,0 +1,27 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# DADOS DE PACIENTES E SEGREDOS: NUNCA ENVIAR AO GITHUB
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.key
+*.bak
+*.zip
+backups/
+documentos/
+dados/
+dados-local/
+.env
+
+# Geração do executável (passo futuro)
+build/
+dist/
+*.spec.bak
+
+# Registros técnicos e trava de instância
+logs/
+*.lock
