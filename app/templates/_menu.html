@@ -1,0 +1,12 @@
+<nav aria-label="Principal">
+<a href="{{ url_for('principal.home') }}">Pacientes</a>
+<a href="{{ url_for('principal.agenda') }}">Agenda</a>
+{% if usuario.perfil == 'administrador' %}
+<a href="{{ url_for('admin.usuarios') }}">Usuários</a>
+<a href="{{ url_for('admin.especialidades') }}">Especialidades</a>
+<a href="{{ url_for('admin.acessos') }}">Acessos</a>
+{% endif %}
+<a href="{{ url_for('principal.minha_senha') }}">Minha senha</a>
+<a href="{{ url_for('principal.sair') }}">Sair</a>
+</nav>
+<p class="nota">{{ usuario.nome }} · {{ perfis[usuario.perfil] }}{% if usuario.especialidade %} · {{ usuario.especialidade }}{% endif %}</p>

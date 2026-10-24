@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{% include "_menu.html" %}
+<h1>Pacientes</h1>
+{% for p in pacientes %}
+<div class="card"><a href="{{ url_for('principal.ficha', pid=p.id) }}"><b>{{ p.nome }}</b></a><br>{{ p.idade }} anos · {{ p.servico }}</div>
+{% else %}
+<p>Nenhum paciente cadastrado.</p>
+{% endfor %}
+<div class="card"><form method="post" action="{{ url_for('principal.novo') }}">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<h2 class="sub">Novo paciente</h2>
+<label for="n">Nome</label><input id="n" name="nome" maxlength="80" required>
+<label for="i">Idade</label><input id="i" name="idade" type="number" min="0" max="120" required>
+<label for="v">Atendimento</label>
+<select id="v" name="servico">{% for s in servicos %}<option>{{ s }}</option>{% endfor %}</select>
+<button>Cadastrar</button></form></div>
+{% endblock %}

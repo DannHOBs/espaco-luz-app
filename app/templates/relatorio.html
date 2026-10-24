@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{% include "_menu.html" %}
+<h1>Relatório da sessão</h1>
+{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+<div class="card"><form method="post" action="{{ url_for('principal.relatorio_salvar') }}">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="pid" value="{{ p.id }}">
+<input type="hidden" name="aid" value="{{ aid or '' }}">
+<p><b>{{ p.nome }}</b></p>
+<label for="d">Data</label><input id="d" name="data" type="date" value="{{ f.data }}" max="{{ hoje }}" required>
+<label for="t">Tipo de atendimento</label>
+<select id="t" name="tipo">{% for s in servicos %}<option{{ ' selected' if s == f.tipo }}>{{ s }}</option>{% endfor %}</select>
+<label for="o">Objetivos trabalhados</label><textarea id="o" name="objetivos" maxlength="1000" required>{{ f.objetivos }}</textarea>
+<label for="e">Desempenho geral</label>
+<select id="e" name="desempenho">{% for x in desempenhos %}<option{{ ' selected' if x == f.desempenho }}>{{ x }}</option>{% endfor %}</select>
+<label for="b">Observações</label><textarea id="b" name="observacoes" maxlength="2000">{{ f.observacoes }}</textarea>
+<button>Salvar relatório</button></form></div>
+{% endblock %}

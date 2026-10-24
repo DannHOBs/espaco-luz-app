@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{% include "_menu.html" %}
+<h1>Registro de acessos</h1>
+<p class="nota">Últimos 200 eventos. O registro não guarda conteúdo clínico nem senhas.</p>
+{% for a in acessos %}
+<div class="card"><div class="row"><b>{{ a.evento }}</b><span class="nota">{{ a.quando }}</span></div>
+<p class="nota">{{ a.usuario or '—' }}{% if a.detalhe %} · {{ a.detalhe }}{% endif %}</p></div>
+{% else %}<p>Nenhum evento registrado.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{% include "_menu.html" %}
+<h1>{{ p.nome }}</h1>
+<p>{{ p.idade }} anos · <span class="chip">{{ p.servico }}</span></p>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+{% if clinico %}
+<div class="row"><h2 class="sub">Relatórios de sessão</h2>
+{% if pode_registrar %}<a class="btn" href="{{ url_for('principal.relatorio_novo', pid=p.id) }}">Novo relatório</a>{% endif %}</div>
+{% for r in relatorios %}
+{% if r.visivel %}
+<div class="card"><div class="row"><b>{{ r.data | br }}</b><span>
+<span class="chip">{{ r.tipo }}</span> <span class="chip realizado">{{ r.desempenho }}</span></span></div>
+{% if r.autor_nome %}<p class="nota">por {{ r.autor_nome }}{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</p>{% endif %}
+<p><b>Objetivos:</b></p><p class="txt">{{ r.objetivos }}</p>
+{% if r.observacoes %}<p><b>Observações:</b></p><p class="txt">{{ r.observacoes }}</p>{% endif %}</div>
+{% else %}
+<div class="card"><div class="row"><b>{{ r.data | br }}</b><span class="chip restrito">Restrito{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</span></div>
+<p class="nota">O conteúdo deste relatório é reservado a outra especialidade.</p></div>
+{% endif %}
+{% else %}<p>Nenhum relatório registrado.</p>{% endfor %}
+{% else %}
+<div class="card"><p class="nota">O conteúdo clínico dos relatórios não é exibido para o seu perfil.</p></div>
+{% endif %}
+{% endblock %}

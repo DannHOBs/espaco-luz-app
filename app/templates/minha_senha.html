@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{% include "_menu.html" %}
+<h1>Minha senha</h1>
+{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
+<div class="card"><form method="post">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label for="a">Senha atual</label><input id="a" name="atual" type="password" autocomplete="current-password" required>
+<label for="n">Nova senha (mínimo 10 caracteres)</label><input id="n" name="nova" type="password" autocomplete="new-password" required>
+<label for="r">Repita a nova senha</label><input id="r" name="repita" type="password" autocomplete="new-password" required>
+<button>Alterar senha</button></form></div>
+{% endblock %}

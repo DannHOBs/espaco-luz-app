@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Espaço Luz</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head><body><main>
+{% if demo %}<p><span class="tag">Modo demonstração · dados fictícios</span></p>{% endif %}
+{% block conteudo %}{% endblock %}
+</main></body></html>
