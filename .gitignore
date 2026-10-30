@@ -25,3 +25,9 @@ dist/
 # Registros técnicos e trava de instância
 logs/
 *.lock
+
+# Instalador gerado e backups do programa
+dist-instalador/
+*.eluzbak
+*.pem
+*.pfx
