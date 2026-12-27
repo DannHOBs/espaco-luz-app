@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Termos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><h1>Termos</h1>
+  <a class="botao" href="{{ url_for('admin.termo_modelo_novo') }}">{{ icone('mais') }} Novo termo</a></div>
+{{ alerta(msg, msg_ok) }}
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Estes são os termos que a recepção imprime pela ficha do paciente
+  (botão <strong>Imprimir termos</strong>), já preenchidos com os dados do cadastro. Cada mudança no texto cria uma versão nova,
+  e as anteriores continuam guardadas. <strong>Peça a revisão dos textos por quem entende de proteção de dados e da área da
+  saúde antes de usá-los com as famílias.</strong></div></div>
+<section class="cartao">
+  <div class="rolagem">
+  <table class="tabela">
+    <thead><tr><th scope="col">Termo</th><th scope="col">Versão</th><th scope="col">Situação</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+    <tbody>
+    <tr>
+      <td><strong>Termo de consentimento (LGPD)</strong><br><small class="nota">A data em que foi assinado fica no cadastro do paciente.</small></td>
+      <td>{{ versao_lgpd }}</td><td><span class="chip">Ativo</span></td>
+      <td><a class="botao pequeno secundario" href="{{ url_for('admin.termo_editar') }}">Editar texto e dados da clínica</a></td>
+    </tr>
+    {% for m in modelos %}
+    <tr>
+      <td>{{ m.nome }}</td><td>{{ m.versao }}</td>
+      <td>{% if m.ativo %}<span class="chip">Ativo</span>{% else %}<span class="chip arquivado">Desativado</span>{% endif %}</td>
+      <td><a class="botao pequeno secundario" href="{{ url_for('admin.termo_modelo', mid=m.id) }}">Editar</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if not modelos %}<p class="vazio">Nenhum outro termo cadastrado ainda. Use "Novo termo" para digitar o texto ou importar de um documento do Word.</p>{% endif %}
+</section>
+{% endblock %}

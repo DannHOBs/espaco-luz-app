@@ -1,0 +1,21 @@
+<!doctype html>
+{% from "_folha_termo.html" import folha_termo %}
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termo de consentimento · {{ p.nome }}</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="pagina-termo" data-inatividade="{{ segundos_inatividade }}">
+<div class="barra-termo nao-imprime">
+  <a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id) }}">Voltar para a ficha</a>
+  <button class="botao" type="button" data-imprimir>Imprimir</button>
+  {% if contato_faltando %}<p class="alerta erro">O contato de proteção de dados da clínica ainda não foi preenchido: o item 7 sairá com linhas em branco.{% if eh_admin %} <a href="{{ url_for('admin.termo_editar') }}">Preencher agora</a>{% else %} Peça ao administrador para preencher em Termo.{% endif %}</p>{% endif %}
+  <p class="nota">Dica: na janela de impressão, escolha "Microsoft Print to PDF" para salvar em arquivo.</p>
+</div>
+{{ folha_termo(clinica, paragrafos, assinantes, p.nome, hoje) }}
+</body>
+</html>

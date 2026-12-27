@@ -1,19 +1,35 @@
 {% extends "base.html" %}
+{% from "_macros.html" import alerta %}
+{% set editando = rid is not none %}
+{% block titulo %}{{ 'Editar evolução' if editando else 'Nova evolução' }}{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Relatório da sessão</h1>
-{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
-<div class="card"><form method="post" action="{{ url_for('principal.relatorio_salvar') }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<input type="hidden" name="pid" value="{{ p.id }}">
-<input type="hidden" name="aid" value="{{ aid or '' }}">
-<p><b>{{ p.nome }}</b></p>
-<label for="d">Data</label><input id="d" name="data" type="date" value="{{ f.data }}" max="{{ hoje }}" required>
-<label for="t">Tipo de atendimento</label>
-<select id="t" name="tipo">{% for s in servicos %}<option{{ ' selected' if s == f.tipo }}>{{ s }}</option>{% endfor %}</select>
-<label for="o">Objetivos trabalhados</label><textarea id="o" name="objetivos" maxlength="1000" required>{{ f.objetivos }}</textarea>
-<label for="e">Desempenho geral</label>
-<select id="e" name="desempenho">{% for x in desempenhos %}<option{{ ' selected' if x == f.desempenho }}>{{ x }}</option>{% endfor %}</select>
-<label for="b">Observações</label><textarea id="b" name="observacoes" maxlength="2000">{{ f.observacoes }}</textarea>
-<button>Salvar relatório</button></form></div>
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id) }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>{{ 'Editar evolução' if editando else 'Nova evolução' }}</span></nav>
+<div class="cabecalho-pagina"><h1>{{ 'Editar evolução' if editando else 'Evolução do atendimento' }}</h1></div>
+{{ alerta(erro) }}
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('principal.relatorio_editar', rid=rid) if editando else url_for('principal.relatorio_salvar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if not editando %}<input type="hidden" name="pid" value="{{ p.id }}">
+    <input type="hidden" name="aid" value="{{ aid or '' }}">{% endif %}
+    <p class="paciente-destaque">Paciente: <strong class="nome-paciente">{{ p.nome }}</strong></p>
+    {% if aid and not editando %}<p class="nota">Os acertos dos registros de habilidade deste atendimento são lançados na tela do atendimento (seção "Registro de habilidades"), antes ou depois desta evolução.</p>{% endif %}
+    {% if editando %}<p class="nota">Ao salvar, a versão de agora fica guardada no histórico desta evolução, com data e autor. Quem pode ler a evolução também pode ver o que mudou.</p>{% endif %}
+    <div class="linha-campos">
+      <div class="campo"><label for="d">Data</label><input id="d" name="data" type="date" value="{{ f.data }}" max="{{ hoje }}" required></div>
+      <div class="campo"><label for="t">Tipo de atendimento</label>
+        <select id="t" name="tipo">{% for s in servicos %}<option{{ ' selected' if s == f.tipo }}>{{ s }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="campo"><label for="o">Objetivos trabalhados</label><textarea id="o" name="objetivos" maxlength="1000" required>{{ f.objetivos }}</textarea></div>
+    <div class="campo"><label for="e">Desempenho geral</label>
+      <select id="e" name="desempenho">{% for x in desempenhos %}<option{{ ' selected' if x == f.desempenho }}>{{ x }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="b">Observações</label><textarea id="b" name="observacoes" maxlength="2000">{{ f.observacoes }}</textarea></div>
+    <div class="campo"><label for="of">Orientações para a família (opcional)</label>
+      <textarea id="of" name="orientacao_familia" maxlength="1000" placeholder="O que praticar em casa, combinados com a família...">{{ f.orientacao_familia }}</textarea></div>
+    <div class="campo"><label for="re">Para retomar na próxima sessão (opcional)</label>
+      <input id="re" name="retomar" maxlength="160" autocomplete="off" value="{{ f.retomar }}" placeholder="Ex.: treinar o pedido de ajuda com figuras">
+      <small>Aparece só para você, ao lado do nome, no dia da próxima sessão.</small></div>
+    <div class="acoes-form"><a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id, aba='evolucoes') }}">Cancelar</a><button class="botao">{{ 'Salvar alterações' if editando else 'Salvar evolução' }}</button></div>
+  </form>
+</section>
 {% endblock %}

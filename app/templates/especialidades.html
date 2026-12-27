@@ -1,24 +1,38 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Especialidades{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Especialidades e trava de relatórios</h1>
-{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
-<p class="nota">Quando a trava está ligada para uma especialidade, os relatórios escritos por ela só podem ser lidos por quem for da mesma especialidade, pelas especialidades que você liberar abaixo e, se marcar, pelo administrador. A recepção nunca lê relatórios. Sem a trava, todos os profissionais leem.</p>
+<div class="cabecalho-pagina"><h1>Especialidades e trava de evoluções e relatórios</h1>
+  <button class="botao" type="button" data-abrir-dialogo="dlg-especialidade">{{ icone('mais') }} Nova especialidade</button></div>
+{{ alerta(msg, msg_ok) }}
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Quando a trava está ligada para uma especialidade, as evoluções escritas por ela e os relatórios enviados por ela só podem ser lidas por quem for da mesma especialidade, pelas especialidades que você liberar e, se marcar, pelo administrador. A recepção nunca lê conteúdo clínico. Sem a trava, todos os profissionais leem.</div></div>
+<div class="grade-cartoes">
 {% for e in especialidades %}
 {% set regra = regras.get(e.id) %}
-<div class="card"><form method="post" action="{{ url_for('admin.especialidade_salvar', eid=e.id) }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<div class="row"><h2 class="sub">{{ e.nome }}</h2>{% if not e.ativa %}<span class="chip cancelado">desativada</span>{% endif %}</div>
-<label class="chk"><input type="checkbox" name="restrito" value="1"{{ ' checked' if regra and regra.restrito }}> Restringir relatórios desta especialidade</label>
-<p class="nota">Também podem ler (além da própria especialidade):</p>
-<div>{% for o in especialidades if o.id != e.id %}<label class="chk"><input type="checkbox" name="leitores" value="{{ o.id }}"{{ ' checked' if regra and o.id in regra.leitores }}> {{ o.nome }}</label>{% endfor %}</div>
-<label class="chk"><input type="checkbox" name="admin_le" value="1"{{ ' checked' if regra and regra.admin_le }}> O administrador também pode ler</label>
-<label class="chk"><input type="checkbox" name="ativa" value="1"{{ ' checked' if e.ativa }}> Especialidade ativa (disponível para novos usuários)</label>
-<button class="s">Salvar</button></form></div>
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('admin.especialidade_salvar', eid=e.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="linha-titulo"><h2>{{ e.nome }}</h2>{% if regra and regra.restrito %}<span class="chip restrito">Trava ligada</span>{% endif %}{% if not e.ativa %}<span class="chip cancelado">Desativada</span>{% endif %}</div>
+    <label class="chk"><input type="checkbox" name="restrito" value="1"{{ ' checked' if regra and regra.restrito }}> Restringir evoluções e relatórios desta especialidade</label>
+    <fieldset><legend>Também podem ler (além da própria especialidade)</legend>
+      {% for o in especialidades if o.id != e.id %}<label class="chk"><input type="checkbox" name="leitores" value="{{ o.id }}"{{ ' checked' if regra and o.id in regra.leitores }}> {{ o.nome }}</label>{% endfor %}
+    </fieldset>
+    <label class="chk"><input type="checkbox" name="admin_le" value="1"{{ ' checked' if regra and regra.admin_le }}> O administrador também pode ler</label>
+    <label class="chk"><input type="checkbox" name="ativa" value="1"{{ ' checked' if e.ativa }}> Especialidade ativa (disponível para novos usuários)</label>
+    <div class="acoes-form"><button class="botao pequeno">Salvar</button></div>
+  </form>
+</section>
 {% endfor %}
-<div class="card"><form method="post" action="{{ url_for('admin.especialidade_nova') }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<h2 class="sub">Nova especialidade</h2>
-<label for="ne">Nome</label><input id="ne" name="nome" maxlength="40" required>
-<button>Adicionar</button></form></div>
+</div>
+{% endblock %}
+{% block dialogos %}
+<dialog id="dlg-especialidade" class="dialogo estreito" aria-labelledby="dlg-especialidade-titulo">
+  <form method="post" action="{{ url_for('admin.especialidade_nova') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="dialogo-topo"><h2 id="dlg-especialidade-titulo">Nova especialidade</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo"><div class="campo"><label for="ne">Nome</label><input id="ne" name="nome" maxlength="40" required></div></div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Adicionar</button></div>
+  </form>
+</dialog>
 {% endblock %}

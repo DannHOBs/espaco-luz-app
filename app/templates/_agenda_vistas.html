@@ -1,0 +1,6 @@
+{% set r = ref.isoformat() if ref is defined else none %}
+<div class="abas-filtro" role="group" aria-label="Forma de exibição">
+  {% for chave, nome in (('dia', 'Dia'), ('semana', 'Semana'), ('lista', 'Lista')) %}
+  <a class="filtro{{ ' ativo' if chave == vista }}" aria-current="{{ 'true' if chave == vista else 'false' }}" href="{{ url_for('principal.agenda', vista=chave, ref=(r if chave != 'lista' else none)) }}">{{ nome }}</a>
+  {% endfor %}
+</div>

@@ -9,7 +9,7 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 echo Conferindo as bibliotecas do programa...
-".venv\Scripts\python.exe" -m pip install -r requirements.txt pyinstaller
+".venv\Scripts\python.exe" -m pip install -r requirements.txt pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.9
 if errorlevel 1 goto erro
 ".venv\Scripts\python.exe" -c "import flask, waitress, webview, cryptography; print('Bibliotecas ok')"
 if errorlevel 1 goto erro

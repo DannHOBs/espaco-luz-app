@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, linha_agenda, linha_a_confirmar with context %}
+{% block titulo %}Hoje{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <div><h1>Olá, {{ usuario.nome.split(' ')[0] }}</h1>
+  <p class="sub">{{ hoje_extenso }}{% if escopo %} · mostrando só os seus atendimentos{% endif %}</p></div>
+</div>
+
+{% if contadores.fechamento %}
+<section class="faixa-destaque"><div class="faixa-texto"><h2>{{ nome_mes_passado | capitalize }} está pronto para fechar</h2>
+  <p>{{ contadores.fechamento }} conta{{ '' if contadores.fechamento == 1 else 's' }} esperando. As sessões já estão somadas.</p></div>
+  <a class="botao escuro" href="{{ url_for('fechamento.tela', mes=mes_passado) }}">Fechar {{ nome_mes_passado }}</a></section>
+{% endif %}
+<section class="indicadores" aria-label="Resumo do dia">
+  <div class="indicador"><span class="valor">{{ total_hoje }}</span><span class="rotulo-ind">Atendimentos hoje</span></div>
+  <div class="indicador"><span class="valor">{{ realizados }}</span><span class="rotulo-ind">Realizados</span></div>
+  <div class="indicador"><span class="valor">{{ pendentes }}</span><span class="rotulo-ind">Pendentes hoje</span></div>
+  <div class="indicador"><span class="valor">{{ n_pacientes }}</span><span class="rotulo-ind">Pacientes cadastrados</span></div>
+</section>
+
+{% if resumo_fin and resumo_fin.vencidas %}
+<div class="alerta aviso" role="status">{{ icone('moeda') }}
+  <div><strong>{{ resumo_fin.vencidas }} cobrança{{ '' if resumo_fin.vencidas == 1 else 's' }} vencida{{ '' if resumo_fin.vencidas == 1 else 's' }} ({{ resumo_fin.vencido | real }}).</strong>
+  <a href="{{ url_for('financeiro.lista', situacao='vencidas') }}">Ver cobranças vencidas</a></div>
+</div>
+{% endif %}
+{% if aviso_backup %}
+<div class="alerta aviso" role="status">{{ icone('arquivo') }}
+  <div><strong>{{ aviso_backup }}</strong> Faça um novo backup para proteger os dados. <a href="{{ url_for('admin.backup_tela') }}">Abrir Backup</a></div>
+</div>
+{% endif %}
+{% if atrasados_n %}
+<div class="alerta aviso" role="status">{{ icone('relogio') }}
+  <div><strong>{{ atrasados_n }} atendimento{{ '' if atrasados_n == 1 else 's' }} de dias anteriores sem baixa.</strong>
+  Marque como realizado ou cancelado para manter a agenda em dia.
+  <a href="{{ url_for('principal.agenda', vista='lista') }}">Resolver na agenda</a></div>
+</div>
+{% endif %}
+
+<section class="painel-atalhos" aria-labelledby="t-atalhos">
+  <h2 id="t-atalhos">Atalhos</h2>
+  <div class="atalhos">
+    {% if usuario.perfil == 'profissional' %}<a href="{{ url_for('principal.agenda', vista='lista', periodo='hoje') }}">{{ icone('documento') }}<strong>Registrar evolução</strong><span>Escolha a sessão de hoje</span></a>{% endif %}
+    <a href="{{ url_for('principal.agenda', novo=1) }}">{{ icone('calendario') }}<strong>Agendar atendimento</strong><span>Paciente, dia e horário</span></a>
+    {% if pode_espera_menu %}<a href="{{ url_for('principal.paciente_novo') }}">{{ icone('mais') }}<strong>Cadastrar paciente</strong><span>Ficha e responsáveis</span></a>{% endif %}
+    <a href="{{ url_for('principal.pacientes') }}">{{ icone('lupa') }}<strong>Consultar pacientes</strong><span>Buscar pelo nome</span></a>
+    {% if pode_espera_menu %}<a href="{{ url_for('espera.tela') }}">{{ icone('fila') }}<strong>Lista de espera</strong><span>{{ contadores.espera }} esperando</span></a>{% endif %}
+  </div>
+</section>
+
+<div class="duas-colunas">
+  <section class="cartao" aria-labelledby="t-hoje">
+    <h2 id="t-hoje">Sessões de hoje</h2>
+    {% if atendimentos_hoje %}<ul class="lista-agenda">{% for a in atendimentos_hoje %}{{ linha_agenda(a) }}{% endfor %}</ul>
+    {% else %}<p class="vazio">Nenhum atendimento para hoje.</p>{% endif %}
+  </section>
+  <div class="coluna">
+    <section class="cartao" aria-labelledby="t-proximos">
+      <h2 id="t-proximos">Próximos dias</h2>
+      {% if proximos %}<ul class="lista-agenda compacta">{% for a in proximos %}{{ linha_agenda(a, true) }}{% endfor %}</ul>
+      {% else %}<p class="vazio">Nada agendado para os próximos dias.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+{% if sem_evolucao %}
+<section class="cartao com-aviso" aria-labelledby="t-sem-evolucao">
+  <h2 id="t-sem-evolucao">{{ icone('documento') }} Evoluções para registrar</h2>
+  <p class="nota">{{ sem_evolucao_n }} atendimento{{ '' if sem_evolucao_n == 1 else 's' }} realizado{{ '' if sem_evolucao_n == 1 else 's' }} nos últimos 30 dias sem evolução{% if sem_evolucao_n > sem_evolucao | length %} (mostrando {{ sem_evolucao | length }}){% endif %}.</p>
+  <ul class="lista-agenda">{% for a in sem_evolucao %}<li class="linha-agenda realizado">
+    <div class="hora"><small>{{ a.data | br }}</small><strong>{{ a.hora }}</strong></div>
+    <div class="info"><a href="{{ url_for('principal.ficha', pid=a.paciente_id) }}"><strong>{{ a.nome }}</strong></a>
+      <div class="meta"><span class="chip">{{ a.tipo }}</span></div></div>
+    <div class="acoes"><a class="botao pequeno" href="{{ url_for('principal.relatorio_novo', aid=a.id) }}">Registrar evolução</a></div></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if a_confirmar %}
+<section class="cartao com-aviso" aria-labelledby="t-confirmar">
+  <h2 id="t-confirmar">{{ icone('relogio') }} Para confirmar (amanhã e depois de amanhã)</h2>
+  <p class="nota">{{ a_confirmar | length }} atendimento{{ '' if a_confirmar | length == 1 else 's' }} ainda sem confirmação da família.</p>
+  <ul class="lista-agenda">{% for a in a_confirmar %}{{ linha_a_confirmar(a) }}{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

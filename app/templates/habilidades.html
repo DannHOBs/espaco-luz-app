@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Habilidades{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><h1>Habilidades</h1>
+  <button class="botao" type="button" data-abrir-dialogo="dlg-habilidade">{{ icone('mais') }} Nova habilidade</button></div>
+{{ alerta(msg, msg_ok) }}
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Cadastre aqui as habilidades trabalhadas com os pacientes (ex.: Sentar, Apontar o SIM). Elas aparecem para os profissionais ao criar o <strong>registro de treino</strong> na ficha do paciente (aba Registros). Em cada sessão, os acertos vão de 0 até o número de tentativas. Mudar uma habilidade não muda os registros já criados; uma habilidade desativada não aparece para registros novos, mas continua nos antigos.</div></div>
+<section class="cartao">
+  <div class="rolagem">
+  <table class="tabela">
+    <thead><tr><th scope="col">Habilidade, critério e tentativas</th></tr></thead>
+    <tbody>
+    {% for h in habilidades %}
+    <tr>
+      <td>
+        <form class="linha-form form-habilidade" method="post" action="{{ url_for('registros.habilidade_salvar', hid=h.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="so-leitor" for="hn{{ h.id }}">Nome da habilidade</label>
+          <input id="hn{{ h.id }}" name="nome" value="{{ h.nome }}" maxlength="80" required>
+          <label class="so-leitor" for="hc{{ h.id }}">Critério</label>
+          <select id="hc{{ h.id }}" name="criterio">{% for chave, nome in criterios.items() %}<option value="{{ chave }}"{{ ' selected' if chave == h.criterio }}>{{ nome }}</option>{% endfor %}</select>
+          <label class="so-leitor" for="ht{{ h.id }}">Tentativas por sessão</label>
+          <select id="ht{{ h.id }}" name="tentativas">{% for n in range(1, tentativas_max + 1) %}<option value="{{ n }}"{{ ' selected' if n == h.tentativas }}>0 a {{ n }} acertos</option>{% endfor %}</select>
+          <span class="nota">{{ h.registros }} registro{{ '' if h.registros == 1 else 's' }}</span>
+          <label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if h.ativo }}> Ativa</label>
+          <button class="botao pequeno secundario">Salvar</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td class="vazio">Nenhuma habilidade cadastrada ainda. Use o botão "Nova habilidade".</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}
+{% block dialogos %}
+<dialog id="dlg-habilidade" class="dialogo estreito" aria-labelledby="dlg-habilidade-titulo">
+  <form method="post" action="{{ url_for('registros.habilidade_nova') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="dialogo-topo"><h2 id="dlg-habilidade-titulo">Nova habilidade</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo">
+      <div class="campo"><label for="nh">Habilidade</label><input id="nh" name="nome" maxlength="80" placeholder="Ex.: Sentar" required></div>
+      <div class="campo"><label for="nhc">Critério</label>
+        <select id="nhc" name="criterio">{% for chave, nome in criterios.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select>
+        <small>É o padrão do registro. Cada passo pode ter o próprio critério.</small></div>
+      <div class="campo"><label for="nht">Quantidade de tentativas por sessão</label>
+        <select id="nht" name="tentativas">{% for n in range(1, tentativas_max + 1) %}<option value="{{ n }}"{{ ' selected' if n == tentativas_max }}>{{ n }} (acertos de 0 a {{ n }})</option>{% endfor %}</select></div>
+    </div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Adicionar</button></div>
+  </form>
+</dialog>
+{% endblock %}

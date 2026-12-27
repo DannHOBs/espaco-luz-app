@@ -1,0 +1,25 @@
+<fieldset class="disponibilidade">
+  <legend>Dias e horários de atendimento <small>(só para Profissional)</small></legend>
+  <p class="nota">Marque os dias em que o profissional atende e preencha até {{ n_faixas }} faixas de horário por dia
+    (por exemplo, 08:00 às 12:00 e 13:00 às 17:00). Cada dia pode ter horários diferentes. Sem nenhum dia marcado,
+    a agenda não restringe os horários deste profissional.</p>
+  {% for d in range(7) %}
+  {% set faixas = disp.get(d, []) %}
+  <div class="dia-disp">
+    <label class="chk dia-nome"><input type="checkbox" name="dia_{{ d }}" value="1"{{ ' checked' if faixas }}> {{ dias_semana[d] }}</label>
+    <div class="faixas">
+      {% for k in range(n_faixas) %}
+      {% set par = faixas[k] if k < faixas|length else ('', '') %}
+      <span class="faixa">
+        <label class="so-leitor" for="ini_{{ d }}_{{ k }}">{{ dias_semana[d] }}, faixa {{ k + 1 }}: início</label>
+        <input id="ini_{{ d }}_{{ k }}" name="ini_{{ d }}_{{ k }}" type="time" step="300" min="06:00" max="22:00" value="{{ par[0] }}">
+        <span aria-hidden="true">às</span>
+        <label class="so-leitor" for="fim_{{ d }}_{{ k }}">{{ dias_semana[d] }}, faixa {{ k + 1 }}: fim</label>
+        <input id="fim_{{ d }}_{{ k }}" name="fim_{{ d }}_{{ k }}" type="time" step="300" min="06:00" max="22:00" value="{{ par[1] }}">
+      </span>
+      {% endfor %}
+    </div>
+    <button type="button" class="botao pequeno secundario" data-copiar-horarios title="Copia os horários desta linha para os outros dias marcados">Copiar para os dias marcados</button>
+  </div>
+  {% endfor %}
+</fieldset>

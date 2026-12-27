@@ -1,0 +1,25 @@
+{% from "_macros.html" import icone %}
+<dialog id="dlg-agendar" class="dialogo" aria-labelledby="dlg-agendar-titulo"{{ ' data-abrir' if abrir }}>
+  <form method="post" action="{{ url_for('principal.agenda_novo') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="dialogo-topo"><h2 id="dlg-agendar-titulo">Novo agendamento</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo">
+      <div class="campo"><label for="p">Paciente</label>
+        <select id="p" name="pid" required>{% for p in pacientes %}<option value="{{ p.id }}"{{ ' selected' if p.id == pid_sel }}>{{ p.nome }}</option>{% endfor %}</select></div>
+      <div class="linha-campos tres">
+        <div class="campo"><label for="d">Data</label><input id="d" name="data" type="date" value="{{ data_padrao }}" min="{{ hoje }}" required></div>
+        <div class="campo"><label for="h">Horário</label><input id="h" name="hora" type="time" value="09:00" min="06:00" max="21:55" step="300" required></div>
+        <div class="campo"><label for="du">Duração</label>
+          <select id="du" name="duracao">{% for m in duracoes %}<option value="{{ m }}"{{ ' selected' if m == duracao_padrao }}>{{ m }} min</option>{% endfor %}</select></div>
+      </div>
+      <div class="campo"><label for="t">Tipo</label>
+        <select id="t" name="tipo">{% for s in servicos %}<option>{{ s }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="f">Profissional</label>
+        <select id="f" name="prof">{% if not escopo %}<option value="">A definir</option>{% endif %}{% for f in profissionais %}<option value="{{ f.id }}"{{ ' selected' if f.id == prof_padrao }}>{{ f.nome }} ({{ f.especialidade }})</option>{% endfor %}</select></div>
+      {% if usuario.perfil == 'administrador' %}<label class="chk"><input type="checkbox" name="encaixe" value="1"> Encaixe: agendar mesmo fora do horário de atendimento do profissional</label>{% endif %}
+      <p class="nota">Horários entre 06h e 22h, de 5 em 5 minutos. Se o profissional tiver horários de atendimento cadastrados, o agendamento precisa caber neles.</p>
+    </div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Agendar</button></div>
+  </form>
+</dialog>

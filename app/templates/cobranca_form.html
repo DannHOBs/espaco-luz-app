@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Nova cobrança{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><h1>Nova cobrança</h1>
+  <div class="acoes-pagina"><a class="botao secundario" href="{{ url_for('financeiro.lista') }}">Voltar</a></div></div>
+{% if erros %}<div class="alerta erro" role="alert">{{ icone('alerta') }}<div>Confira os campos marcados abaixo.</div></div>{% endif %}
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('financeiro.nova_salvar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if paciente %}
+      <input type="hidden" name="pid" value="{{ paciente.id }}"><input type="hidden" name="fixo" value="1">
+      <p><strong>Paciente:</strong> <span class="nome-paciente">{{ paciente.nome }}</span></p>
+    {% else %}
+      <div class="campo"><label for="c-pid">Paciente</label>
+        <select id="c-pid" name="pid" required><option value="">Escolha o paciente</option>
+          {% for p in pacientes %}<option value="{{ p.id }}"{{ ' selected' if v.get('pid') == p.id | string }}>{{ p.nome }}</option>{% endfor %}</select>
+        {% if erros.pid %}<p class="erro-campo">{{ erros.pid }}</p>{% endif %}</div>
+    {% endif %}
+    {% if atendimento %}<input type="hidden" name="aid" value="{{ atendimento.id }}">
+      <p class="nota">Ligada ao atendimento de {{ atendimento.data | br }} às {{ atendimento.hora }} ({{ atendimento.tipo }}).</p>
+    {% elif v.get('aid') %}<input type="hidden" name="aid" value="{{ v.aid }}">{% endif %}
+    {% if erros.aid %}<p class="erro-campo">{{ erros.aid }}</p>{% endif %}
+    <div class="campo"><label for="c-desc">Descrição</label>
+      <input id="c-desc" name="descricao" type="text" maxlength="{{ limite_descricao }}" value="{{ v.descricao }}" required>
+      {% if erros.descricao %}<p class="erro-campo">{{ erros.descricao }}</p>{% endif %}</div>
+    <div class="linha-campos">
+      <div class="campo"><label for="c-valor">Valor (R$)</label>
+        <input id="c-valor" name="valor" type="text" inputmode="decimal" placeholder="150,00" value="{{ v.valor }}" required>
+        {% if erros.valor %}<p class="erro-campo">{{ erros.valor }}</p>{% endif %}</div>
+      <div class="campo"><label for="c-venc">Vencimento</label>
+        <input id="c-venc" name="vencimento" type="date" value="{{ v.vencimento }}" required>
+        {% if erros.vencimento %}<p class="erro-campo">{{ erros.vencimento }}</p>{% endif %}</div>
+    </div>
+    <p class="nota">Depois de criada, o valor e o vencimento não mudam. Se errar, cancele a cobrança e lance outra.</p>
+    <div class="acoes-form"><button class="botao">Criar cobrança</button></div>
+  </form>
+</section>
+{% endblock %}

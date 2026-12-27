@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set editando = sid is not none %}
+{% block titulo %}{{ 'Corrigir sessão' if editando else 'Lançar sessão' }}{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id, aba='registros') }}">{{ p.nome }}</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('registros.registro', rid=r.id) }}">{{ r.habilidade_nome }}</a> <span aria-hidden="true">/</span> <span>{{ 'Corrigir sessão' if editando else 'Lançar sessão' }}</span></nav>
+<div class="cabecalho-pagina"><h1>{{ 'Corrigir sessão' if editando else 'Lançar sessão' }}: {{ r.habilidade_nome }}</h1></div>
+{% if erros %}<div class="alerta erro" role="alert"><div><strong>Confira os campos:</strong><ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('registros.sessao_editar', sid=sid) if editando else url_for('registros.sessao_nova', rid=r.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if not editando and aid %}<input type="hidden" name="aid" value="{{ aid }}">{% endif %}
+    <p class="paciente-destaque">Paciente: <strong>{{ p.nome }}</strong> · Objetivo: {{ r.objetivo }}{% if aid %} · <span class="nota">ligada ao atendimento</span>{% endif %}</p>
+    {% if editando %}<p class="nota">Ao salvar, a versão de agora fica guardada no histórico da sessão.</p>{% endif %}
+    <div class="linha-campos">
+      <div class="campo"><label for="d">Data da sessão</label><input id="d" name="data" type="date" value="{{ f.data }}" max="{{ hoje }}" required></div>
+      <div class="campo"><label for="ps">Passo trabalhado</label>
+        <select id="ps" name="passo"><option value="">Sem passo</option>{% for s in passos %}<option value="{{ s.numero }}"{{ ' selected' if s.numero == f.passo }}>Passo {{ s.numero }} · {{ s.criterio_nome }}{% if s.descricao %} · {{ s.descricao }}{% endif %}</option>{% endfor %}</select></div>
+    </div>
+    <label class="chk"><input type="checkbox" name="linha_de_base" value="1"{{ ' checked' if f.linha_de_base }}> Linha de base (sessão antes da intervenção)</label>
+    <fieldset class="escolha-acertos">
+      <legend>Número de acertos (de {{ r.tentativas }} tentativa{{ '' if r.tentativas == 1 else 's' }})</legend>
+      {% for n in acertos_possiveis %}<label class="opcao-acerto"><input type="radio" name="acertos" value="{{ n }}"{{ ' checked' if f.acertos == n }} required><span>{{ n }}</span></label>{% endfor %}
+    </fieldset>
+    <div class="campo"><label for="ob">Observação (opcional)</label><textarea id="ob" name="observacao" maxlength="500">{{ f.observacao or '' }}</textarea></div>
+    <div class="acoes-form"><a class="botao secundario" href="{{ url_for('principal.atendimento', aid=aid) if aid and not editando else url_for('registros.registro', rid=r.id) }}">Cancelar</a>
+      <button class="botao">{{ 'Salvar correção' if editando else 'Salvar sessão' }}</button></div>
+  </form>
+</section>
+{% endblock %}

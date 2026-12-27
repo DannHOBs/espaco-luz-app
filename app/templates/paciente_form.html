@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% macro campo(id, rotulo, nome, obrig=False, tipo='text', maxlen=80, modo=None, ajuda=None, auto=None) %}
+<div class="campo"><label for="{{ id }}">{{ rotulo }}{% if obrig %} <span class="obrig" aria-hidden="true">*</span>{% endif %}</label>
+  <input id="{{ id }}" name="{{ nome }}" type="{{ tipo }}" value="{{ v.get(nome, '') }}" maxlength="{{ maxlen }}"{% if modo %} inputmode="{{ modo }}"{% endif %}{% if auto %} autocomplete="{{ auto }}"{% endif %}{{ ' required' if obrig }}>
+  {% if ajuda %}<small>{{ ajuda }}</small>{% endif %}</div>
+{% endmacro %}
+{% block titulo %}{{ 'Editar cadastro' if p else 'Novo paciente' }}{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  {% if p %}<a href="{{ url_for('principal.ficha', pid=p.id) }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>Editar cadastro</span>{% else %}<span>Novo paciente</span>{% endif %}</nav>
+<div class="cabecalho-pagina"><h1>{{ 'Editar cadastro' if p else 'Novo paciente' }}</h1></div>
+{% if erros %}
+<div class="alerta erro" role="alert"><div><strong>Não foi possível salvar.</strong> Corrija e tente de novo:
+  <ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% if duplicata %}<p>Cadastro existente: <a href="{{ url_for('principal.ficha', pid=duplicata.id) }}">{{ duplicata.nome }}</a>{% if not duplicata.ativo %} (arquivado: peça ao administrador para restaurar em vez de cadastrar de novo){% endif %}.</p>{% endif %}
+  {% if homonimos %}<p>Pacientes com este nome:</p><ul>{% for h in homonimos %}<li><a href="{{ url_for('principal.ficha', pid=h.id) }}">{{ h.nome }}</a>{% if h.data_nascimento %} · nascido(a) em {{ h.data_nascimento | br }}{% else %} · sem data de nascimento cadastrada{% endif %}{% if not h.ativo %} · arquivado{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div></div>
+{% endif %}
+<form method="post" action="{{ url_for('principal.paciente_editar', pid=p.id) if p else url_for('principal.novo') }}" class="cadastro" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <p class="ajuda">Os campos com <span class="obrig" aria-hidden="true">*</span> são obrigatórios. Os demais podem ficar em branco.</p>
+
+  <section class="cartao"><fieldset><legend>Identificação</legend>
+    <div class="grade-form">
+      {{ campo('nome', 'Nome completo', 'nome', True, maxlen=80, auto='off') }}
+      {{ campo('data_nascimento', 'Data de nascimento', 'data_nascimento', True, 'date', 10) }}
+      {{ campo('cpf', 'CPF do paciente', 'cpf', maxlen=14, modo='numeric', ajuda='Opcional. Criança pequena muitas vezes ainda não tem.') }}
+      {{ campo('rg', 'RG', 'rg', maxlen=20) }}
+      {{ campo('cid', 'CID', 'cid', maxlen=80, ajuda='Exemplo: F84.0. Pode informar mais de um, separados por vírgula.') }}
+      <div class="campo"><label for="servico">Atendimento <span class="obrig" aria-hidden="true">*</span></label>
+        <select id="servico" name="servico" required><option value="">Escolha</option>{% for s in servicos %}<option{{ ' selected' if v.get('servico') == s }}>{{ s }}</option>{% endfor %}</select></div>
+      {{ campo('telefone', 'Telefone do paciente', 'telefone', maxlen=20, tipo='tel', modo='tel', ajuda='Com DDD. Exemplo: (12) 91234-5678.') }}
+    </div></fieldset></section>
+
+  <section class="cartao"><fieldset><legend>Endereço</legend>
+    <div class="grade-form">
+      {{ campo('logradouro', 'Endereço (rua, avenida...)', 'logradouro', maxlen=80, auto='off') }}
+      {{ campo('numero', 'Número', 'numero', maxlen=10) }}
+      {{ campo('complemento', 'Complemento', 'complemento', maxlen=40) }}
+      {{ campo('bairro', 'Bairro', 'bairro', maxlen=50) }}
+      {{ campo('cep', 'CEP', 'cep', maxlen=9, modo='numeric') }}
+      {{ campo('cidade', 'Cidade', 'cidade', maxlen=60) }}
+      <div class="campo"><label for="uf">Estado (UF)</label>
+        <select id="uf" name="uf"><option value="">Escolha</option>{% for u in ufs %}<option{{ ' selected' if v.get('uf') == u }}>{{ u }}</option>{% endfor %}</select></div>
+    </div></fieldset></section>
+
+  {% for n in range(1, n_responsaveis + 1) %}
+  <section class="cartao"><fieldset><legend>Responsável {{ n }}{% if n == 1 %} <span class="nota">(obrigatório para menores de 18 anos)</span>{% else %} <span class="nota">(opcional)</span>{% endif %}</legend>
+    <div class="grade-form">
+      {{ campo('r%d_nome' % n, 'Nome do responsável', 'r%d_nome' % n, False, maxlen=80, auto='off') }}
+      <div class="campo"><label for="r{{ n }}_parentesco">Parentesco</label>
+        <select id="r{{ n }}_parentesco" name="r{{ n }}_parentesco"><option value="">Escolha</option>{% for par in parentescos %}<option{{ ' selected' if v.get('r%d_parentesco' % n) == par }}>{{ par }}</option>{% endfor %}</select></div>
+      {{ campo('r%d_cpf' % n, 'CPF do responsável', 'r%d_cpf' % n, maxlen=14, modo='numeric') }}
+      {{ campo('r%d_telefone' % n, 'Telefone do responsável', 'r%d_telefone' % n, maxlen=20, tipo='tel', modo='tel') }}
+      {{ campo('r%d_email' % n, 'E-mail', 'r%d_email' % n, maxlen=100, tipo='email') }}
+      <div class="campo"><label class="chk"><input type="checkbox" name="r{{ n }}_financeiro" value="1"{{ ' checked' if v.get('r%d_financeiro' % n) == '1' }}> Responsável financeiro (quem paga os atendimentos)</label></div>
+    </div></fieldset></section>
+  {% endfor %}
+
+  <section class="cartao"><fieldset><legend>Pagamento</legend>
+    <div class="grade-form">
+      <div class="campo"><label for="forma_pagamento">Forma de atendimento</label>
+        <select id="forma_pagamento" name="forma_pagamento">{% for chave, nome in formas.items() %}<option value="{{ chave }}"{{ ' selected' if v.get('forma_pagamento', 'particular') == chave }}>{{ nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="convenio_id">Convênio</label>
+        <select id="convenio_id" name="convenio_id"><option value="">Escolha (só se for convênio)</option>{% for c in convenios %}<option value="{{ c.id }}"{{ ' selected' if v.get('convenio_id') | string == c.id | string }}>{{ c.nome }}{% if not c.ativo %} (inativo){% endif %}</option>{% endfor %}</select>
+        <small>Os convênios são cadastrados pelo administrador, no menu Convênios.</small></div>
+      {{ campo('carteirinha', 'Número da carteirinha', 'carteirinha', maxlen=30) }}
+    </div></fieldset></section>
+
+  <section class="cartao"><fieldset><legend>Escola e contato de emergência</legend>
+    <div class="grade-form">
+      {{ campo('escola', 'Escola', 'escola', maxlen=60) }}
+      {{ campo('serie', 'Série ou ano', 'serie', maxlen=30) }}
+      {{ campo('emerg_nome', 'Contato de emergência (nome)', 'emerg_nome', maxlen=60) }}
+      {{ campo('emerg_telefone', 'Contato de emergência (telefone)', 'emerg_telefone', maxlen=20, tipo='tel', modo='tel') }}
+    </div></fieldset></section>
+
+  <section class="cartao"><fieldset><legend>Termo de consentimento e observações</legend>
+    <div class="grade-form">
+      {{ campo('termo_data', 'Termo de consentimento assinado em', 'termo_data', False, 'date', 10, ajuda='Preencha quando o responsável devolver o termo assinado.') }}
+      <div class="campo"><p class="nota">{% if p %}<a class="botao pequeno secundario" href="{{ url_for('principal.termo_do_paciente', pid=p.id) }}">{{ icone('documento') }} Imprimir termo para assinatura</a>{% else %}Depois de salvar o cadastro, você poderá imprimir o termo para o responsável assinar.{% endif %}</p></div>
+    </div>
+    <div class="campo"><label for="obs_adm">Observações administrativas</label>
+      <textarea id="obs_adm" name="obs_adm" rows="3" maxlength="500">{{ v.get('obs_adm', '') }}</textarea>
+      <small>Só recados da recepção. Não escreva informações clínicas aqui.</small></div>
+  </fieldset></section>
+
+  {% if homonimos %}
+  <div class="alerta aviso" role="alert"><label class="chk"><input type="checkbox" name="confirmar_homonimo" value="1"> Confirmo que este é outro paciente, apesar de ter o mesmo nome de um cadastro existente.</label></div>
+  {% endif %}
+  <div class="acoes-form">
+    <button class="botao">{{ 'Salvar alterações' if p else 'Cadastrar paciente' }}</button>
+    <a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id) if p else url_for('principal.pacientes') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

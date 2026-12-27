@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico do registro{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id, aba='registros') }}">{{ p.nome }}</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('registros.registro', rid=r.id) }}">{{ r.habilidade_nome }}</a> <span aria-hidden="true">/</span> <span>Histórico</span></nav>
+<div class="cabecalho-pagina"><div><h1>Histórico: {{ r.habilidade_nome }}</h1>
+  <p class="sub">Nada aqui pode ser alterado ou apagado. Cada edição guardou a versão anterior.</p></div></div>
+
+<section class="cartao" aria-labelledby="t-versoes">
+  <h2 id="t-versoes">Versões do registro</h2>
+  {% for v in versoes %}
+  <article class="relatorio versao-evolucao{{ ' atual' if v.atual }}">
+    <header><strong>Versão {{ v.versao }}{% if v.atual %} (atual){% endif %}</strong>
+      <span class="nota">{% if v.atual %}{{ (r.editado_em or r.criado_em)[:16] }} · {{ (r.editado_por_nome if r.editado_em else r.autor_nome) or '—' }}{% else %}escrita em {{ (v.escrita_em or '')[:16] }} · {{ v.escrita_por_nome or '—' }}{% endif %}</span></header>
+    {% if v.mudou %}<p class="mudou">Mudou em relação à versão anterior: {{ v.mudou | join(', ') }}.</p>{% endif %}
+    <dl class="dados">
+      <div class="largo"><dt>Objetivo</dt><dd>{{ v.objetivo }}</dd></div>
+      <div><dt>Critério</dt><dd>{{ v.criterio_nome }}</dd></div>
+      <div><dt>Domínio</dt><dd>{{ v.dominio_pct }}% em {{ v.dominio_sessoes }} sessões seguidas</dd></div>
+    </dl>
+    {% if v.passos %}<ol class="lista-passos">{% for s in v.passos %}<li value="{{ s.numero }}"><strong>Passo {{ s.numero }}</strong> · {{ s.criterio_nome }}{% if s.descricao %} · {{ s.descricao }}{% endif %}</li>{% endfor %}</ol>{% endif %}
+    {% if v.observacoes %}<h3>Observações</h3><p class="txt">{{ v.observacoes }}</p>{% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+<section class="cartao" aria-labelledby="t-sessoes-corrigidas">
+  <h2 id="t-sessoes-corrigidas">Sessões corrigidas</h2>
+  {% if corrigidas %}
+  {% for s in corrigidas %}
+  <h3>{{ s.rotulo }} · atual: {{ s.data | br }}, {{ s.acertos }} de {{ r.tentativas }}{% if s.passo %}, passo {{ s.passo }}{% endif %}{% if s.linha_de_base %}, linha de base{% endif %}</h3>
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Versão</th><th scope="col">Data</th><th scope="col">Linha de base</th><th scope="col">Passo</th><th scope="col" class="num">Acertos</th><th scope="col">Observação</th><th scope="col">Escrita</th><th scope="col">Substituída em</th></tr></thead>
+    <tbody>{% for v in s.versoes %}<tr><td>{{ v.versao }}</td><td>{{ v.data | br }}</td><td>{{ 'sim' if v.linha_de_base else 'não' }}</td><td>{{ v.passo or '—' }}</td>
+      <td class="num">{{ v.acertos }}</td><td>{{ v.observacao or '' }}</td><td>{{ (v.escrita_em or '')[:16] }} · {{ v.escrita_por_nome or '—' }}</td><td>{{ v.substituida_em[:16] }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endfor %}
+  {% else %}<p class="vazio">Nenhuma sessão foi corrigida.</p>{% endif %}
+</section>
+{% endblock %}

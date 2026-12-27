@@ -1,25 +1,175 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, chip_status, chip_confirmacao, chip_cobranca %}
+{% from "_grafico_registro.html" import grafico_registro with context %}
+{% block titulo %}{{ p.nome }}{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>{{ p.nome }}</h1>
-<p>{{ p.idade }} anos · <span class="chip">{{ p.servico }}</span></p>
-{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
-{% if clinico %}
-<div class="row"><h2 class="sub">Relatórios de sessão</h2>
-{% if pode_registrar %}<a class="btn" href="{{ url_for('principal.relatorio_novo', pid=p.id) }}">Novo relatório</a>{% endif %}</div>
-{% for r in relatorios %}
-{% if r.visivel %}
-<div class="card"><div class="row"><b>{{ r.data | br }}</b><span>
-<span class="chip">{{ r.tipo }}</span> <span class="chip realizado">{{ r.desempenho }}</span></span></div>
-{% if r.autor_nome %}<p class="nota">por {{ r.autor_nome }}{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</p>{% endif %}
-<p><b>Objetivos:</b></p><p class="txt">{{ r.objetivos }}</p>
-{% if r.observacoes %}<p><b>Observações:</b></p><p class="txt">{{ r.observacoes }}</p>{% endif %}</div>
-{% else %}
-<div class="card"><div class="row"><b>{{ r.data | br }}</b><span class="chip restrito">Restrito{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</span></div>
-<p class="nota">O conteúdo deste relatório é reservado a outra especialidade.</p></div>
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span> <span>{{ p.nome }}</span></nav>
+<div class="cabecalho-pagina">
+  <div><h1 class="nome-paciente">{{ p.nome }}</h1><p class="sub">{% if p.idade is not none %}{{ p.idade }} anos · {% endif %}<span class="chip">{{ p.servico }}</span>{% if arquivado %} <span class="chip arquivado">Arquivado</span>{% endif %}</p></div>
+  <div class="acoes-pagina">
+    {% if pode_cadastrar %}<a class="botao secundario" href="{{ url_for('principal.paciente_editar_form', pid=p.id) }}">{{ icone('lapis') }} Editar cadastro</a>
+    <a class="botao secundario" href="{{ url_for('principal.termos_do_paciente', pid=p.id) }}">{{ icone("documento") }} Imprimir termos</a>{% endif %}
+    {% if not arquivado %}<a class="botao secundario" href="{{ url_for('principal.agenda', pid=p.id) }}">{{ icone('calendario') }} Agendar atendimento</a>{% endif %}
+    {% if pode_ver_historico %}<a class="botao secundario" href="{{ url_for('admin.acessos', paciente=p.id) }}">{{ icone('escudo') }} Histórico de acessos</a>{% endif %}
+    {% if pode_enviar_documento %}<a class="botao secundario" href="{{ url_for('documentos.novo', pid=p.id) }}">{{ icone('mais') }} Enviar relatório</a>{% endif %}
+    {% if pode_registrar %}<a class="botao" href="{{ url_for('principal.relatorio_novo', pid=p.id) }}">{{ icone('documento') }} Nova evolução</a>{% endif %}
+  </div>
+</div>
+{{ alerta(msg, msg_ok) }}
+{% if cadastro_incompleto and pode_cadastrar %}
+<div class="alerta aviso" role="status">{{ icone('alerta') }}<div><strong>Cadastro incompleto.</strong> Este paciente foi cadastrado antes do cadastro completo e está sem data de nascimento. <a href="{{ url_for('principal.paciente_editar_form', pid=p.id) }}">Completar o cadastro</a>.</div></div>
 {% endif %}
-{% else %}<p>Nenhum relatório registrado.</p>{% endfor %}
-{% else %}
-<div class="card"><p class="nota">O conteúdo clínico dos relatórios não é exibido para o seu perfil.</p></div>
+{% if arquivado %}
+<div class="alerta aviso" role="status">{{ icone('arquivo') }}<div><strong>Paciente arquivado.</strong> Ele não aparece nas listas nem pode receber novos agendamentos ou relatórios. O histórico foi mantido.
+  {% if pode_arquivar %}<form class="em-linha" method="post" action="{{ url_for('principal.paciente_restaurar', pid=p.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="botao pequeno secundario">Restaurar paciente</button></form>{% endif %}</div></div>
 {% endif %}
+<div class="abas" role="tablist" aria-label="Seções da ficha">
+  {% for chave, nome in abas %}<a role="tab" class="aba{{ ' ativa' if chave == aba }}" aria-selected="{{ 'true' if chave == aba else 'false' }}" href="{{ url_for('principal.ficha', pid=p.id, aba=chave) }}">{{ nome }}</a>{% endfor %}
+</div>
+<section class="cartao painel-aba" role="tabpanel">
+{% if aba == 'dados' %}
+  {% macro item(rotulo, valor) %}{% if valor %}<div><dt>{{ rotulo }}</dt><dd>{{ valor }}</dd></div>{% endif %}{% endmacro %}
+  <h2>Identificação</h2>
+  <dl class="dados">
+    <div><dt>Nome</dt><dd>{{ p.nome }}</dd></div>
+    {% if p.data_nascimento %}<div><dt>Data de nascimento</dt><dd>{{ p.data_nascimento | br }} ({{ p.idade }} anos)</dd></div>
+    {% elif p.idade is not none %}<div><dt>Idade</dt><dd>{{ p.idade }} anos <span class="nota">(sem data de nascimento)</span></dd></div>{% endif %}
+    <div><dt>Atendimento</dt><dd>{{ p.servico }}</dd></div>
+    {{ item('CID', p.cid) }}
+    {{ item('Telefone', fmt.formatar_telefone(p.telefone)) }}
+    {{ item('Escola', p.escola) }}{{ item('Série ou ano', p.serie) }}
+    {% if p.emerg_nome or p.emerg_telefone %}<div><dt>Contato de emergência</dt><dd>{{ p.emerg_nome or '' }}{% if p.emerg_telefone %} · {{ fmt.formatar_telefone(p.emerg_telefone) }}{% endif %}</dd></div>{% endif %}
+    <div><dt>Cadastrado em</dt><dd>{{ (p.criado or '')[:10] | br }}</dd></div>
+    {% if pode_cadastrar %}
+    {{ item('CPF', fmt.formatar_cpf(p.cpf)) }}{{ item('RG', p.rg) }}
+    {% endif %}
+  </dl>
+  {% if responsaveis %}
+  <h2>Responsáveis</h2>
+  <dl class="dados">
+    {% for r in responsaveis %}
+    <div><dt>{{ r.parentesco or 'Responsável' }}{% if r.financeiro %} · financeiro{% endif %}</dt>
+      <dd>{{ r.nome }}{% if r.telefone %} · {{ fmt.formatar_telefone(r.telefone) }}{% endif %}{% if pode_cadastrar %}{% if r.cpf %}<br><span class="nota">CPF {{ fmt.formatar_cpf(r.cpf) }}</span>{% endif %}{% if r.email %}<br><span class="nota">{{ r.email }}</span>{% endif %}{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% if pode_cadastrar %}
+  {% if p.logradouro or p.cidade or p.cep %}
+  <h2>Endereço</h2>
+  <dl class="dados">
+    <div><dt>Endereço</dt><dd>{{ p.logradouro or '' }}{% if p.numero %}, {{ p.numero }}{% endif %}{% if p.complemento %} · {{ p.complemento }}{% endif %}{% if p.bairro %}<br>{{ p.bairro }}{% endif %}{% if p.cidade %}<br>{{ p.cidade }}{% if p.uf %}/{{ p.uf }}{% endif %}{% endif %}{% if p.cep %}<br>CEP {{ fmt.formatar_cep(p.cep) }}{% endif %}</dd></div>
+  </dl>
+  {% endif %}
+  <h2>Pagamento e termo</h2>
+  <dl class="dados">
+    <div><dt>Forma de atendimento</dt><dd>{{ 'Convênio' if p.forma_pagamento == 'convenio' else 'Particular' }}{% if p.convenio_nome %} · {{ p.convenio_nome }}{% endif %}</dd></div>
+    {{ item('Carteirinha', p.carteirinha) }}
+    <div><dt>Termo de consentimento</dt><dd>{% if p.termo_data %}Assinado em {{ p.termo_data | br }} (versão {{ p.termo_versao }}){% else %}<span class="nota">Ainda não assinado.</span> <a href="{{ url_for('principal.termo_do_paciente', pid=p.id) }}">Imprimir para assinatura</a>{% endif %}</dd></div>
+    {{ item('Observações da recepção', p.obs_adm) }}
+  </dl>
+  {% elif pode_financeiro %}
+  <h2>Pagamento</h2>
+  <dl class="dados">
+    <div><dt>Forma de atendimento</dt><dd>{{ 'Convênio' if p.forma_pagamento == 'convenio' else 'Particular' }}{% if p.convenio_nome %} · {{ p.convenio_nome }}{% endif %}</dd></div>
+    {{ item('Carteirinha', p.carteirinha) }}
+  </dl>
+  {% endif %}
+  {% if not clinico %}<p class="nota">O conteúdo clínico dos relatórios não é exibido para o seu perfil.</p>{% endif %}
+  {% if pode_arquivar and not arquivado %}
+  <div class="zona-arquivo"><p class="nota">Arquivar tira o paciente das listas e impede novos agendamentos e relatórios, sem apagar nada. Dá para restaurar quando quiser.</p>
+    <form method="post" action="{{ url_for('principal.paciente_arquivar', pid=p.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="botao pequeno perigo" data-confirmar="Arquivar {{ p.nome }}? O histórico será mantido e você poderá restaurar depois." data-confirmar-titulo="Arquivar paciente" data-confirmar-botao="Arquivar">{{ icone('arquivo') }} Arquivar paciente</button></form></div>
+  {% endif %}
+{% elif aba == 'atendimentos' %}
+  {% if atendimentos %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Data</th><th scope="col">Hora</th><th scope="col">Atendimento</th><th scope="col">Profissional</th><th scope="col">Situação</th><th scope="col"><span class="so-leitor">Detalhes</span></th></tr></thead>
+    <tbody>{% for a in atendimentos %}<tr><td>{{ a.data | br }}</td><td>{{ a.hora }}</td><td>{{ a.tipo }}</td>
+      <td>{% if a.profissional_nome %}{{ a.profissional_nome }} <span class="nota">({{ a.profissional_especialidade }})</span>{% else %}<span class="nota">a definir</span>{% endif %}</td>
+      <td>{{ chip_status(a.status) }} {{ chip_confirmacao(a) }}</td>
+      <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('principal.atendimento', aid=a.id) }}">{{ 'Confirmar ou reagendar' if a.status == 'agendado' else 'Detalhes' }}</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum atendimento agendado para este paciente.</p>{% endif %}
+{% elif aba == 'financeiro' %}
+  <div class="cabecalho-secao"><h2>Cobranças</h2>
+    {% if pode_gerir_cobrancas and p.ativo %}<a class="botao pequeno" href="{{ url_for('financeiro.nova', pid=p.id) }}">{{ icone('mais') }} Nova cobrança</a>{% endif %}</div>
+  {% if cobrancas %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Vencimento</th><th scope="col">Descrição</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th><th scope="col"><span class="so-leitor">Abrir</span></th></tr></thead>
+    <tbody>{% for c in cobrancas %}<tr><td>{{ c.vencimento | br }}</td><td>{{ c.descricao }}</td><td class="num">{{ c.valor_centavos | real }}</td>
+      <td class="num">{{ '—' if c.situacao in ('paga', 'cancelada') else (c.saldo | real) }}</td><td>{{ chip_cobranca(c.situacao) }}</td>
+      <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('financeiro.ver', cid=c.id) }}">Abrir</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhuma cobrança para este paciente.</p>{% endif %}
+{% elif aba == 'documentos' %}
+  <div class="cabecalho-secao"><h2>Relatórios enviados</h2>
+    {% if pode_enviar_documento %}<a class="botao pequeno" href="{{ url_for('documentos.novo', pid=p.id) }}">{{ icone('mais') }} Enviar relatório</a>{% endif %}</div>
+  <p class="nota">Arquivos (PDF, Word ou imagem) enviados pelos profissionais. Ficam guardados no banco de dados, junto com o backup.</p>
+  {% if documentos %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Data</th><th scope="col">Título</th><th scope="col">Tipo</th><th scope="col">Enviado por</th><th scope="col">Arquivo</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+    <tbody>{% for d in documentos %}
+    {% if d.visivel %}<tr><td>{{ d.data | br }}</td><td><strong>{{ d.titulo }}</strong></td><td><span class="chip">{{ d.tipo_nome }}</span></td>
+      <td>{{ d.autor_nome or '—' }}{% if d.autor_especialidade %} <span class="nota">({{ d.autor_especialidade }})</span>{% endif %}</td>
+      <td>{{ d.formato_nome }} <span class="nota">· {{ d.tamanho | tamanho }}</span></td>
+      <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('documentos.baixar', did=d.id) }}">Baixar</a>
+        {% if d.removivel %}<form class="em-linha" method="post" action="{{ url_for('documentos.remover', did=d.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="botao pequeno perigo" data-confirmar="Remover este relatório da ficha? O arquivo continua guardado com segurança, mas deixa de aparecer aqui." data-confirmar-titulo="Remover relatório" data-confirmar-botao="Remover">Remover</button></form>{% endif %}</td></tr>
+    {% else %}<tr class="restrito"><td>{{ d.data | br }}</td><td colspan="4"><span class="chip restrito">Restrito{% if d.autor_especialidade %} · {{ d.autor_especialidade }}{% endif %}</span> <span class="nota">Reservado a outra especialidade.</span></td><td></td></tr>
+    {% endif %}{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum relatório enviado para este paciente.</p>{% endif %}
+{% elif aba == 'registros' %}
+  <div class="cabecalho-secao topo-secao"><h2>Registros de treino de habilidade</h2>
+    {% if pode_criar_registro %}<a class="botao pequeno" href="{{ url_for('registros.registro_novo', pid=p.id) }}">{{ icone('mais') }} Novo registro</a>{% endif %}</div>
+  <p class="nota">Cada registro acompanha uma habilidade: linha de base, acertos por sessão e o critério de domínio, em gráfico de linha.</p>
+  {% for r in registros %}
+    {% if r.visivel %}
+    <article class="relatorio registro-habilidade{{ ' encerrado' if r.encerrado_em }}">
+      <header><strong>{{ r.habilidade_nome }}</strong>
+        <span>{% if r.encerrado_em %}<span class="chip arquivado">Encerrado</span>{% endif %}
+          {% for c in r.conquistas %}<span class="chip realizado">Critério atingido{% if c.passo %} · Passo {{ c.passo }}{% endif %}</span> {% endfor %}
+          <span class="chip">{{ r.criterio_nome }}</span></span></header>
+      <p class="nota">A criança vai: {{ r.objetivo }} · domínio: {{ r.dominio_pct }}% em {{ r.dominio_sessoes }} sessões seguidas · por {{ r.autor_nome or '—' }}{% if r.autor_especialidade %} ({{ r.autor_especialidade }}){% endif %}
+        {% if r.ultima %} · última sessão em {{ r.ultima.data | br }}: {{ r.ultima.acertos }} de {{ r.tentativas }}{% endif %}</p>
+      {{ grafico_registro(r.grafico, 'Acertos por sessão: ' ~ r.habilidade_nome, 'g' ~ r.id) }}
+      <p class="acoes-relatorio">
+        <a class="botao pequeno secundario" href="{{ url_for('registros.registro', rid=r.id) }}">Abrir registro e sessões</a>
+        {% if r.pode_lancar %}<a class="botao pequeno" href="{{ url_for('registros.sessao_nova', rid=r.id) }}">{{ icone('mais') }} Lançar sessão</a>{% endif %}</p>
+    </article>
+    {% else %}
+    <article class="relatorio restrito">
+      <header><strong>Registro de habilidade</strong><span class="chip restrito">Restrito{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</span></header>
+      <p class="nota">Este registro é reservado a outra especialidade.</p>
+    </article>
+    {% endif %}
+  {% else %}<p class="vazio">Nenhum registro de habilidade para este paciente.</p>{% endfor %}
+{% else %}
+  {% for r in relatorios %}
+    {% if r.visivel %}
+    <article class="relatorio">
+      <header><strong>{{ r.data | br }}</strong><span><span class="chip">{{ r.tipo }}</span> <span class="chip realizado">{{ r.desempenho }}</span></span></header>
+      {% if r.autor_nome %}<p class="nota">por {{ r.autor_nome }}{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}{% if r.editado_em %} · editado em {{ r.editado_em[:10] | br }}{% endif %}</p>{% endif %}
+      <h3>Objetivos</h3><p class="txt">{{ r.objetivos }}</p>
+      {% if r.observacoes %}<h3>Observações</h3><p class="txt">{{ r.observacoes }}</p>{% endif %}
+      {% if r.orientacao_familia %}<h3>Orientações para a família</h3><p class="txt">{{ r.orientacao_familia }}</p>{% endif %}
+      {% if r.retomar and r.autor_id == usuario.id %}<p class="retomar em-ficha"><strong>Retomar na próxima:</strong> {{ r.retomar }}</p>{% endif %}
+      {% set sessoes_hab = sessoes_por_atendimento.get(r.agendamento_id, []) if r.agendamento_id else [] %}
+      {% if sessoes_hab %}<h3>Registro de habilidades neste atendimento</h3>
+      <p>{% for s in sessoes_hab %}<a class="chip" href="{{ url_for('registros.registro', rid=s.registro_id) }}">{{ s.habilidade_nome }}: {{ s.acertos }} de {{ s.tentativas }}{% if s.linha_de_base %} (linha de base){% endif %}</a> {% endfor %}</p>
+      {% elif r.atendimento_acessivel and pode_criar_registro %}<p class="nota"><a href="{{ url_for('principal.atendimento', aid=r.agendamento_id) }}">Lançar o registro de habilidades deste atendimento</a></p>{% endif %}
+      {% if r.editavel or r.editado_em %}<p class="acoes-relatorio">
+        {% if r.editavel %}<a class="botao pequeno secundario" href="{{ url_for('principal.relatorio_editar', rid=r.id) }}">{{ icone('lapis') }} Editar evolução</a>{% endif %}
+        {% if r.editado_em %}<a class="botao pequeno secundario" href="{{ url_for('principal.relatorio_historico', rid=r.id) }}">{{ icone('relogio') }} Ver histórico{% if r.versoes_anteriores %} ({{ r.versoes_anteriores }} {{ 'versão anterior' if r.versoes_anteriores == 1 else 'versões anteriores' }}){% endif %}</a>{% endif %}</p>{% endif %}
+    </article>
+    {% else %}
+    <article class="relatorio restrito">
+      <header><strong>{{ r.data | br }}</strong><span class="chip restrito">Restrito{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}</span></header>
+      <p class="nota">O conteúdo desta evolução é reservado a outra especialidade.</p>
+    </article>
+    {% endif %}
+  {% else %}<p class="vazio">Nenhuma evolução registrada.</p>{% endfor %}
+{% endif %}
+</section>
 {% endblock %}
+

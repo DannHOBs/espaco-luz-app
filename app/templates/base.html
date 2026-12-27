@@ -1,8 +1,78 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+{% from "_macros.html" import icone, logo %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Espaço Luz</title>
+<title>{% block titulo %}Espaço Luz{% endblock %} · Espaço Luz</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
-</head><body><main>
-{% if demo %}<p><span class="tag">Modo demonstração · dados fictícios</span></p>{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body{% if privado %} class="privado"{% endif %} data-inatividade="{{ segundos_inatividade }}">
+{% include "_icones.html" %}
+<a class="pular" href="#principal">Ir para o conteúdo</a>
+{% macro conta(n, texto, destaque=False) %}{% if n %}<span class="contador rotulo{{ ' destaque' if destaque }}">{{ n }}<span class="so-leitor"> {{ texto }}</span></span>{% endif %}{% endmacro %}
+{% set ep = request.endpoint or '' %}
+<div class="app" id="app">
+  <aside class="lateral" aria-label="Menu principal">
+    <div class="marca">{{ logo() }}<span class="rotulo">Espaço Luz</span></div>
+    <nav>
+      <a class="item{{ ' ativo' if ep == 'principal.home' }}" href="{{ url_for('principal.home') }}" title="Hoje">{{ icone('casa') }}<span class="rotulo">Hoje</span>{{ conta(contadores.hoje, "ainda hoje", True) }}</a>
+      <a class="item{{ ' ativo' if ep == 'principal.agenda' }}" href="{{ url_for('principal.agenda') }}" title="Agenda">{{ icone('calendario') }}<span class="rotulo">Agenda</span></a>
+      <a class="item{{ ' ativo' if ep in ('principal.pacientes', 'principal.ficha', 'principal.relatorio_novo', 'principal.relatorio_salvar') or (ep.startswith('registros.') and not ep.startswith('registros.habilidade')) }}" href="{{ url_for('principal.pacientes') }}" title="Pacientes">{{ icone('pessoas') }}<span class="rotulo">Pacientes</span>{{ conta(contadores.pacientes, "cadastrados") }}</a>
+      {% if pode_espera_menu %}
+      <a class="item{{ ' ativo' if ep.startswith('espera.') }}" href="{{ url_for('espera.tela') }}" title="Lista de espera">{{ icone('fila') }}<span class="rotulo">Lista de espera</span>{{ conta(contadores.espera, "esperando") }}</a>
+      {% endif %}
+      {% if pode_financeiro_menu %}
+      <a class="item{{ ' ativo' if ep.startswith('fechamento.') }}" href="{{ url_for('fechamento.tela') }}" title="Fechamento do mês">{{ icone('calculo') }}<span class="rotulo">Fechamento</span>{{ conta(contadores.fechamento, "a fechar do mês passado", True) }}</a>
+      <a class="item{{ ' ativo' if ep.startswith('financeiro.') }}" href="{{ url_for('financeiro.lista') }}" title="Cobranças e pagamentos">{{ icone('moeda') }}<span class="rotulo">Cobranças</span></a>
+      {% endif %}
+      {% if pode_rh_menu %}
+      <a class="item{{ ' ativo' if ep.startswith('rh.') }}" href="{{ url_for('rh.lista') }}" title="RH (colaboradores)">{{ icone('cracha') }}<span class="rotulo">RH</span></a>
+      {% endif %}
+      {% if usuario.perfil == 'administrador' %}
+      <p class="grupo rotulo">Administração</p>
+      <a class="item{{ ' ativo' if ep in ('admin.usuarios', 'admin.usuario_editar') }}" href="{{ url_for('admin.usuarios') }}" title="Usuários">{{ icone('cracha') }}<span class="rotulo">Usuários</span></a>
+      <a class="item{{ ' ativo' if ep == 'admin.especialidades' }}" href="{{ url_for('admin.especialidades') }}" title="Especialidades e restrições">{{ icone('etiqueta') }}<span class="rotulo">Especialidades</span></a>
+      <a class="item{{ ' ativo' if ep == 'admin.convenios' }}" href="{{ url_for('admin.convenios') }}" title="Convênios">{{ icone('etiqueta') }}<span class="rotulo">Convênios</span></a>
+      <a class="item{{ ' ativo' if ep.startswith('registros.habilidade') }}" href="{{ url_for('registros.habilidades') }}" title="Habilidades (registro de treino)">{{ icone('check') }}<span class="rotulo">Habilidades</span></a>
+      <a class="item{{ ' ativo' if ep.startswith('admin.termo') }}" href="{{ url_for('admin.termos') }}" title="Termos (consentimento e banco de termos)">{{ icone('documento') }}<span class="rotulo">Termos</span></a>
+      <a class="item{{ ' ativo' if ep == 'admin.acessos' }}" href="{{ url_for('admin.acessos') }}" title="Registro de acessos">{{ icone('escudo') }}<span class="rotulo">Acessos</span></a>
+      <a class="item{{ ' ativo' if ep.startswith('admin.backup') }}" href="{{ url_for('admin.backup_tela') }}" title="Backup e restauração">{{ icone('arquivo') }}<span class="rotulo">Backup</span></a>
+      <a class="item{{ ' ativo' if ep.startswith('admin.saude') }}" href="{{ url_for('admin.saude_tela') }}" title="Saúde do sistema">{{ icone('check') }}<span class="rotulo">Saúde do sistema</span></a>
+      {% endif %}
+    </nav>
+    <button class="item recolher" type="button" data-recolher aria-expanded="true" title="Recolher ou expandir o menu">{{ icone('recolher') }}<span class="rotulo">Recolher menu</span></button>
+  </aside>
+  <div class="conteudo">
+    <header class="topo">
+      <div class="clinica"><strong>Espaço Luz</strong><span>Neuropsicologia</span></div>
+      {% if demo %}<span class="selo">Modo demonstração · dados fictícios</span>{% endif %}
+      <button type="button" class="botao-privado" data-privado aria-pressed="{{ 'true' if privado else 'false' }}" title="Borra os nomes dos pacientes na tela">{{ icone('olho') }}<span>Esconder nomes</span></button>
+      <details class="conta">
+        <summary><span class="avatar" aria-hidden="true">{{ usuario.nome[:1] | upper }}</span>
+          <span class="conta-texto"><strong>{{ usuario.nome }}</strong><small>{{ perfis[usuario.perfil] }}{% if usuario.especialidade %} · {{ usuario.especialidade }}{% endif %}</small></span></summary>
+        <div class="menu-conta">
+          <a href="{{ url_for('principal.minha_senha') }}">{{ icone('chave') }} Minha senha</a>
+          <a href="{{ url_for('principal.sair') }}">{{ icone('sair') }} Sair</a>
+          <p class="versao">Espaço Luz · versão {{ versao }}</p>
+        </div>
+      </details>
+    </header>
+    <main id="principal" tabindex="-1">
 {% block conteudo %}{% endblock %}
-</main></body></html>
+    </main>
+  </div>
+</div>
+{% block dialogos %}{% endblock %}
+<dialog id="dlg-confirmar" class="dialogo estreito" aria-labelledby="dlg-confirmar-titulo">
+  <div class="dialogo-topo"><h2 id="dlg-confirmar-titulo">Confirmar</h2></div>
+  <div class="dialogo-corpo"><p id="dlg-confirmar-texto"></p></div>
+  <div class="dialogo-rodape">
+    <button type="button" class="botao secundario" data-fechar-dialogo>Voltar</button>
+    <button type="button" class="botao perigo-cheio" id="dlg-confirmar-sim">Confirmar</button>
+  </div>
+</dialog>
+</body>
+</html>

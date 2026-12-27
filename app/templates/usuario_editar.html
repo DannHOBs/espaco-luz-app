@@ -1,24 +1,31 @@
 {% extends "base.html" %}
+{% from "_macros.html" import alerta %}
+{% block titulo %}{{ alvo.nome }}{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<p><a href="{{ url_for('admin.usuarios') }}">← Usuários</a></p>
-<h1>{{ alvo.nome }}</h1>
-<p class="nota">Login: {{ alvo.usuario }}</p>
-{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
-<div class="card"><form method="post" action="{{ url_for('admin.usuario_salvar', uid=alvo.id) }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<label for="nm">Nome completo</label><input id="nm" name="nome" maxlength="80" value="{{ alvo.nome }}" required>
-<label for="pf">Perfil</label>
-<select id="pf" name="perfil">{% for k, v in perfis.items() %}<option value="{{ k }}"{{ ' selected' if k == alvo.perfil }}>{{ v }}</option>{% endfor %}</select>
-<label for="es">Especialidade (só para Profissional)</label>
-<select id="es" name="especialidade"><option value="">—</option>{% for e in especialidades %}{% if e.ativa or e.id == alvo.especialidade_id %}<option value="{{ e.id }}"{{ ' selected' if e.id == alvo.especialidade_id }}>{{ e.nome }}</option>{% endif %}{% endfor %}</select>
-<label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if alvo.ativo }}> Usuário ativo</label>
-{% if proprio %}<p class="nota">Esta é a sua conta: não é possível desativá-la nem mudar o seu perfil.</p>{% endif %}
-<p class="nota">Mudar a especialidade não altera relatórios já escritos: eles continuam com a especialidade da época.</p>
-<button>Salvar</button></form></div>
-<div class="card"><form method="post" action="{{ url_for('admin.usuario_senha', uid=alvo.id) }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<h2 class="sub">Redefinir senha</h2>
-<label for="ns">Nova senha (mínimo 10 caracteres)</label><input id="ns" name="nova" type="password" autocomplete="new-password" required>
-<button class="o">Redefinir senha</button></form></div>
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('admin.usuarios') }}">Usuários</a> <span aria-hidden="true">/</span> <span>{{ alvo.nome }}</span></nav>
+<div class="cabecalho-pagina"><div><h1>{{ alvo.nome }}</h1><p class="sub">Login: {{ alvo.usuario }}</p></div></div>
+{{ alerta(msg, msg_ok) }}
+<section class="cartao formulario"><h2>Dados e permissões</h2>
+  <form method="post" action="{{ url_for('admin.usuario_salvar', uid=alvo.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="campo"><label for="nm">Nome completo</label><input id="nm" name="nome" maxlength="80" value="{{ alvo.nome }}" required></div>
+    <div class="campo"><label for="pf">Perfil</label>
+      <select id="pf" name="perfil">{% for k, v in perfis.items() %}<option value="{{ k }}"{{ ' selected' if k == alvo.perfil }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="es">Especialidade (só para Profissional)</label>
+      <select id="es" name="especialidade"><option value="">—</option>{% for e in especialidades %}{% if e.ativa or e.id == alvo.especialidade_id %}<option value="{{ e.id }}"{{ ' selected' if e.id == alvo.especialidade_id }}>{{ e.nome }}</option>{% endif %}{% endfor %}</select></div>
+    <label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if alvo.ativo }}> Usuário ativo</label>
+    <label class="chk"><input type="checkbox" name="acesso_financeiro" value="1"{{ ' checked' if alvo.acesso_financeiro and alvo.perfil == 'profissional' }}> Pode acessar o financeiro (cobranças, pagamentos e recibos)</label>
+    <p class="nota">Vale só para o perfil Profissional: por padrão ele não vê o financeiro. Administrador e Recepção já têm acesso.</p>
+    {% if alvo.perfil == 'profissional' %}<p class="nota">Horários atuais: <strong>{{ resumo }}</strong></p>{% endif %}
+    {% include "_disponibilidade_campos.html" %}
+    {% if proprio %}<p class="nota">Esta é a sua conta: não é possível desativá-la nem mudar o seu perfil.</p>{% endif %}
+    <p class="nota">Mudar a especialidade não altera relatórios já escritos: eles continuam com a especialidade da época.</p>
+    <div class="acoes-form"><button class="botao">Salvar</button></div>
+  </form></section>
+<section class="cartao formulario estreito-form"><h2>Redefinir senha</h2>
+  <form method="post" action="{{ url_for('admin.usuario_senha', uid=alvo.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="campo"><label for="ns">Nova senha (mínimo 10 caracteres)</label><input id="ns" name="nova" type="password" autocomplete="new-password" required></div>
+    <div class="acoes-form"><button class="botao secundario">Redefinir senha</button></div>
+  </form></section>
 {% endblock %}

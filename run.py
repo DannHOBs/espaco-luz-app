@@ -1,16 +1,25 @@
-"""Ponto de entrada do Espaço Luz (passo 1: roda no navegador, só neste computador).
+"""Ferramenta de desenvolvimento do Espaço Luz (no dia a dia, use o programa instalado ou iniciar.bat).
 
 Uso:
-    python run.py --demo            abre com dados FICTÍCIOS (usuário: teste / senha: luz2026-demo; também psi, fono e recep)
+    python run.py --demo            abre no navegador com dados FICTÍCIOS (usuário: teste / senha: luz2026-demo;
+                                    também psi, fono e recep)
     python run.py --criar-admin     cria o primeiro usuário administrador
-    python run.py                   abre com os dados reais
+
+Os dados reais NÃO abrem por aqui: use o programa (iniciar.bat) ou, para diagnóstico, desktop.py --navegador.
+Mesmo com dados fictícios, o servidor tem as mesmas proteções da janela: só aceita o endereço 127.0.0.1/localhost
+(contra "DNS rebinding"), exige o código de acesso do link mostrado no terminal e não deixa abrir duas cópias.
 """
 import argparse
 import getpass
 import re
+import secrets
 import sys
 
-from app import create_app, db, seguranca
+from app import caminhos, create_app, db, seguranca
+from app.instancia import InstanciaUnica
+
+AVISO_DADOS_REAIS = ("Por segurança, o run.py só abre os dados FICTÍCIOS (python run.py --demo).\n"
+                     "Para os dados reais, use o programa (iniciar.bat) ou, para diagnóstico: desktop.py --navegador")
 
 
 def criar_admin(app):
@@ -36,22 +45,34 @@ def criar_admin(app):
     return 0
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Espaço Luz")
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Espaço Luz (desenvolvimento)")
     ap.add_argument("--demo", action="store_true", help="usa dados fictícios")
     ap.add_argument("--criar-admin", action="store_true", help="cria o primeiro administrador")
     ap.add_argument("--porta", type=int, default=8787)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    app = create_app(demo=args.demo)
     if args.criar_admin:
-        return criar_admin(app)
+        return criar_admin(create_app(demo=args.demo))
+    if not args.demo:
+        print(AVISO_DADOS_REAIS)
+        return 1
 
-    print("Dados gravados em:", app.config["PASTA_DADOS"])
-    print("Abra no navegador: http://127.0.0.1:%d   (Ctrl+C para encerrar)" % args.porta)
-    # Servidor de desenvolvimento, só aceita conexões deste computador.
-    # No passo 3 ele será trocado por um servidor próprio dentro da janela do app.
-    app.run(host="127.0.0.1", port=args.porta, debug=False)
+    trava = InstanciaUnica(caminhos.pasta_dados(True))
+    if not trava.adquirir():
+        print("O Espaço Luz de demonstração já está aberto neste computador. Feche-o antes.")
+        return 1
+    try:
+        token = secrets.token_urlsafe(32)
+        app = create_app(demo=True, token_janela=token)
+        app.config["HOSTS_PERMITIDOS"] = {"127.0.0.1:%d" % args.porta, "localhost:%d" % args.porta}
+        print("Dados FICTÍCIOS em:", app.config["PASTA_DADOS"])
+        print("Abra no navegador (o link já leva o código de acesso; Ctrl+C para encerrar):")
+        print("  http://127.0.0.1:%d/__iniciar?t=%s" % (args.porta, token))
+        # Servidor de desenvolvimento, só aceita conexões deste computador.
+        app.run(host="127.0.0.1", port=args.porta, debug=False)
+    finally:
+        trava.liberar()
     return 0
 
 

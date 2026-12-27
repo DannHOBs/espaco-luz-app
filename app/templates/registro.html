@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% from "_grafico_registro.html" import grafico_registro %}
+{% block titulo %}Registro de habilidade{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id, aba='registros') }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>Registro de habilidade</span></nav>
+<div class="cabecalho-pagina">
+  <div><h1>{{ r.habilidade_nome }}</h1>
+    <p class="sub">Registro de treino de habilidade · {{ p.nome }}{% if p.idade is not none %} · {{ p.idade }} anos{% endif %}
+      {% if r.encerrado_em %} <span class="chip arquivado">Encerrado</span>{% endif %}
+      {% for c in r.conquistas %} <span class="chip realizado">{{ icone('check') }} Critério atingido{% if c.passo %} · Passo {{ c.passo }}{% endif %}</span>{% endfor %}</p></div>
+  <div class="acoes-pagina">
+    {% if tem_historico %}<a class="botao secundario" href="{{ url_for('registros.registro_historico', rid=r.id) }}">{{ icone('relogio') }} Ver histórico</a>{% endif %}
+    {% if pode_editar and aberto %}<a class="botao secundario" href="{{ url_for('registros.registro_editar', rid=r.id) }}">{{ icone('lapis') }} Editar registro</a>{% endif %}
+    {% if pode_lancar %}<a class="botao" href="{{ url_for('registros.sessao_nova', rid=r.id) }}">{{ icone('mais') }} Lançar sessão</a>{% endif %}
+  </div>
+</div>
+{{ alerta(msg, msg_ok) }}
+
+<section class="cartao" aria-labelledby="t-ficha-registro">
+  <h2 id="t-ficha-registro">Registro</h2>
+  <dl class="dados">
+    <div class="largo"><dt>Objetivo</dt><dd>A criança vai: {{ r.objetivo }}</dd></div>
+    <div><dt>Critério de domínio</dt><dd>{{ r.dominio_pct }}% de acerto em {{ r.dominio_sessoes }} sess{{ 'ão' if r.dominio_sessoes == 1 else 'ões' }} consecutiva{{ '' if r.dominio_sessoes == 1 else 's' }}
+      <span class="nota">({{ r.meta }} de {{ r.tentativas }} acertos ou mais)</span></dd></div>
+    <div><dt>Critério</dt><dd>{{ r.criterio_nome }}</dd></div>
+    <div><dt>Tentativas por sessão</dt><dd>{{ r.tentativas }} <span class="nota">(acertos de 0 a {{ r.tentativas }})</span></dd></div>
+    <div><dt>Criado por</dt><dd>{{ r.autor_nome or '—' }}{% if r.autor_especialidade %} <span class="nota">({{ r.autor_especialidade }})</span>{% endif %} <span class="nota">em {{ r.criado_em[:10] | br }}{% if r.editado_em %} · editado em {{ r.editado_em[:10] | br }}{% endif %}</span></dd></div>
+  </dl>
+  {% if r.passos %}
+  <h3>Passos</h3>
+  <ol class="lista-passos">
+    {% for s in r.passos %}<li value="{{ s.numero }}"><strong>Passo {{ s.numero }}</strong> · <span class="chip">{{ s.criterio_nome }}</span>{% if s.descricao %} {{ s.descricao }}{% endif %}</li>{% endfor %}
+  </ol>
+  {% endif %}
+  {% if r.observacoes %}<h3>Observações</h3><p class="txt">{{ r.observacoes }}</p>{% endif %}
+  {% if r.conquistas %}<p class="nota">{% for c in r.conquistas %}Critério atingido{% if c.passo %} no passo {{ c.passo }}{% endif %} em {{ c.data | br }}.{% if not loop.last %} {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="cartao" aria-labelledby="t-grafico">
+  <h2 id="t-grafico">Gráfico</h2>
+  {{ grafico_registro(r.grafico, 'Acertos por sessão: ' ~ r.habilidade_nome, 'g' ~ r.id) }}
+</section>
+
+<section class="cartao" aria-labelledby="t-sessoes">
+  <div class="cabecalho-secao topo-secao"><h2 id="t-sessoes">Sessões</h2>
+    {% if pode_lancar %}<a class="botao pequeno" href="{{ url_for('registros.sessao_nova', rid=r.id) }}">{{ icone('mais') }} Lançar sessão</a>{% endif %}</div>
+  {% if r.sessoes %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Sessão</th><th scope="col">Data</th><th scope="col">Passo</th><th scope="col" class="num">Acertos</th><th scope="col" class="num">%</th><th scope="col">Lançada por</th><th scope="col">Observação</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+    <tbody>{% for s in r.sessoes %}<tr>
+      <td><strong>{{ s.rotulo }}</strong></td><td>{{ s.data | br }}</td><td>{{ s.passo or '—' }}</td>
+      <td class="num">{{ s.acertos }} de {{ r.tentativas }}{% if not s.linha_de_base and s.acertos >= r.meta %} <span class="so-leitor">(no critério)</span>{{ icone('check') }}{% endif %}</td>
+      <td class="num">{{ (100 * s.acertos / r.tentativas) | round | int }}%</td>
+      <td>{{ s.autor_nome or '—' }}{% if s.agendamento_id %} <span class="nota">· atendimento</span>{% endif %}{% if s.editado_em %} <span class="nota">· corrigida</span>{% endif %}</td>
+      <td>{{ s.observacao or '' }}</td>
+      <td class="acoes-tabela">{% if s.editavel %}<a class="botao pequeno secundario" href="{{ url_for('registros.sessao_editar', sid=s.id) }}">Corrigir</a>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhuma sessão lançada ainda.</p>{% endif %}
+</section>
+
+{% if pode_editar %}
+<section class="cartao" aria-labelledby="t-situacao">
+  <h2 id="t-situacao">Situação do registro</h2>
+  {% if r.encerrado_em %}
+  <p class="nota">Encerrado em {{ r.encerrado_em[:10] | br }}{% if r.encerrado_por_nome %} por {{ r.encerrado_por_nome }}{% endif %}. Nada foi apagado.</p>
+  <form method="post" action="{{ url_for('registros.registro_reabrir', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="botao pequeno secundario">Reabrir registro</button></form>
+  {% else %}
+  <p class="nota">Encerre quando a habilidade estiver dominada ou deixar de ser trabalhada. O registro e o gráfico continuam guardados e dá para reabrir.</p>
+  <form method="post" action="{{ url_for('registros.registro_encerrar', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="botao pequeno perigo" data-confirmar="Encerrar o registro de {{ r.habilidade_nome }}? Nada é apagado e você pode reabrir depois." data-confirmar-titulo="Encerrar registro" data-confirmar-botao="Encerrar">Encerrar registro</button></form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

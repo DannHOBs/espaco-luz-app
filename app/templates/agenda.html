@@ -1,32 +1,130 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, icone_status, dialogo_evento with context %}
+{% block titulo %}Agenda{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Agenda</h1>
-{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
-<div class="card"><form method="post" action="{{ url_for('principal.agenda_novo') }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<h2 class="sub">Novo agendamento</h2>
-<label for="p">Paciente</label>
-<select id="p" name="pid" required>{% for p in pacientes %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select>
-<label for="d">Data</label><input id="d" name="data" type="date" value="{{ hoje }}" min="{{ hoje }}" required>
-<label for="h">Horário</label><input id="h" name="hora" type="time" value="09:00" required>
-<label for="t">Tipo</label>
-<select id="t" name="tipo">{% for s in servicos %}<option>{{ s }}</option>{% endfor %}</select>
-<label for="f">Profissional</label>
-<select id="f" name="prof"><option value="">A definir</option>{% for f in profissionais %}<option value="{{ f.id }}"{{ ' selected' if f.id == prof_padrao }}>{{ f.nome }} ({{ f.especialidade }})</option>{% endfor %}</select>
-<button>Agendar</button></form></div>
-{% for g in grupos %}
-<div class="dia">{{ g.rotulo }}</div>
-{% for a in g['itens'] %}
-<div class="card"><div class="row"><div><b>{{ a.hora }}</b> · {{ a.nome }}<br>
-<span class="chip">{{ a.tipo }}</span> <span class="chip {{ a.status }}">{{ a.status }}</span>
-{% if a.profissional_nome %}<br><span class="nota">com {{ a.profissional_nome }} ({{ a.profissional_especialidade }})</span>{% endif %}</div>
-{% if a.status == 'agendado' %}<div>
-{% if usuario.perfil == 'profissional' %}<a class="btn s" href="{{ url_for('principal.relatorio_novo', aid=a.id) }}">Registrar sessão</a>{% endif %}
-<form class="i" method="post" action="{{ url_for('principal.agenda_status', aid=a.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="realizado"><button class="s">Realizado</button></form>
-<form class="i" method="post" action="{{ url_for('principal.agenda_status', aid=a.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="cancelado"><button class="s o">Cancelar</button></form>
-</div>{% endif %}</div></div>
-{% endfor %}
-{% else %}<p>Nenhum atendimento agendado daqui para frente.</p>{% endfor %}
-<p class="nota">Atendimento: terça e sexta-feira, das 9h às 16h.</p>
+<div class="agenda-topo">
+  <div class="agenda-titulo">
+    <h1>{{ titulo_periodo }}</h1>
+    <a class="seta" href="{{ url(ref=anterior) }}" aria-label="{{ 'Semana anterior' if vista == 'semana' else 'Dia anterior' }}">{{ icone('recolher') }}</a>
+    <a class="seta" href="{{ url(ref=proximo) }}" aria-label="{{ 'Próxima semana' if vista == 'semana' else 'Próximo dia' }}">{{ icone('dir') }}</a>
+  </div>
+  <div class="agenda-acoes">
+    <a class="botao secundario" href="{{ url(ref=hoje) }}">Hoje</a>
+    {% include "_agenda_vistas.html" %}
+    <button class="botao secundario" type="button" data-abrir-dialogo="dlg-livres">Copiar horários livres</button>
+    <button class="botao" type="button" data-abrir-dialogo="dlg-agendar">{{ icone('mais') }} Agendar</button>
+  </div>
+</div>
+<p class="sub resumo-semana">{{ n_atendimentos }} atendimento{{ '' if n_atendimentos == 1 else 's' }}{% if destaque %}, {{ n_livres }} horário{{ '' if n_livres == 1 else 's' }} livre{{ '' if n_livres == 1 else 's' }}{% endif %}</p>
+{{ alerta(msg, msg_ok) }}
+{% if atrasados_n %}
+<div class="alerta aviso" role="status">{{ icone('relogio') }}
+  <div><strong>{{ atrasados_n }} atendimento{{ '' if atrasados_n == 1 else 's' }} de dias anteriores sem baixa.</strong>
+  Eles aparecem com borda tracejada na grade. <a href="{{ url_for('principal.agenda', vista='lista') }}">Ver a lista para resolver</a></div>
+</div>
+{% endif %}
+
+<div class="agenda-layout">
+  <div class="agenda-principal">
+    <form method="get" class="agenda-busca" role="search" action="{{ url_for('principal.agenda') }}">
+      <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="ref" value="{{ ref.isoformat() }}">
+      {% if status_sel|length != status_ordem|length or profs_sel %}<input type="hidden" name="filtrado" value="1">
+      {% for s in status_sel %}<input type="hidden" name="status" value="{{ s }}">{% endfor %}
+      {% for f in profs_sel|sort %}<input type="hidden" name="profs" value="{{ f }}">{% endfor %}{% endif %}
+      <div class="busca"><label class="so-leitor" for="busca-agenda">Buscar paciente na agenda</label>{{ icone('lupa') }}
+        <input type="search" id="busca-agenda" name="q" value="{{ busca }}" placeholder="Buscar por paciente" autocomplete="off"></div>
+      <button class="botao secundario">Buscar</button>
+      {% if busca %}<a class="botao pequeno secundario" href="{{ url(q=none) }}">Limpar busca</a>{% endif %}
+    </form>
+
+    {% if destaque %}<p class="legenda-horario"><span class="amostra-indisponivel" aria-hidden="true"></span>
+      <span>Área cinza: fora do horário de atendimento de <strong>{{ destaque.nome }}</strong> ({{ destaque.resumo }}).</span></p>{% endif %}
+    <div class="grade-rolagem" data-rolagem-grade>
+      <div class="grade grade-{{ vista }}">
+        <div class="grade-cabecalho">
+          <div class="canto"></div>
+          {% for c in colunas %}
+          <a class="dia-cab{{ ' hoje' if c.hoje }}" href="{{ url(vista='dia', ref=c.iso) }}"{% if c.hoje %} aria-current="date"{% endif %}>
+            <span>{{ c.curto }}</span><strong>{{ c.numero }}</strong></a>
+          {% endfor %}
+        </div>
+        <div class="grade-corpo">
+          <div class="horas" aria-hidden="true">{% for h, rotulo in horas %}<div class="hora-rotulo"><span>{{ rotulo }}</span></div>{% endfor %}</div>
+          {% for c in colunas %}
+          <div class="coluna-dia{{ ' hoje' if c.hoje }}"{% if c.iso >= hoje %} data-agendar="{{ c.iso }}" title="Clique num horário livre para agendar"{% endif %}>
+            {% for sombra in c.sombras %}<div class="indisponivel {{ sombra }}" aria-hidden="true"></div>{% endfor %}
+            {% if c.hoje and linha_agora %}<div class="linha-agora {{ linha_agora }}" data-linha-agora></div>{% endif %}
+            {% for l in c.livres %}<button type="button" class="livre {{ l.posicao }}" data-livre="{{ l.hora }}" aria-label="Agendar em {{ c.data.strftime('%d/%m') }} às {{ l.hora }}">livre</button>{% endfor %}
+            {% for e in c.eventos %}
+            <button type="button" class="evento {{ e.status }} {{ e.posicao }} {{ e.faixa_classe }}{{ ' atrasado' if e.atrasado }}" data-abrir-dialogo="dlg-ev-{{ e.id }}"
+              title="{% if not privado %}{{ e.nome }} · {% endif %}{{ e.rotulo }}">
+              <span class="evento-nome">{{ icone_status(e.status) }}<strong>{{ e.nome }}</strong></span>
+              <span class="evento-hora">{{ e.rotulo }}{% if e.confirmado_em and e.status == 'agendado' %} <span class="selo-confirmado" title="Confirmado">✓</span>{% endif %}</span>
+            </button>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% if not (colunas | selectattr('eventos') | list) and not fora_da_grade %}
+    <p class="vazio">Nenhum atendimento {{ 'nesta semana' if vista == 'semana' else 'neste dia' }} com os filtros escolhidos.</p>
+    {% endif %}
+    {% if fora_da_grade %}
+    <section class="cartao com-aviso"><h2>Fora do horário da grade (06h às 22h)</h2>
+      <ul class="lista-agenda">{% for e in fora_da_grade %}
+        <li class="linha-agenda {{ e.status }}"><div class="hora"><small>{{ e.data | br }}</small><strong>{{ e.hora }}</strong></div>
+        <div class="info"><button type="button" class="link" data-abrir-dialogo="dlg-ev-{{ e.id }}"><strong>{{ e.nome }}</strong></button></div></li>{% endfor %}</ul></section>
+    {% endif %}
+  </div>
+
+  <aside class="agenda-lateral" aria-label="Calendário e filtros">
+    <section class="cartao mini">
+      <div class="mini-topo">
+        <a class="seta" href="{{ url(ref=mes_anterior) }}" aria-label="Mês anterior">{{ icone('recolher') }}</a>
+        <strong>{{ mini_titulo }}</strong>
+        <a class="seta" href="{{ url(ref=mes_proximo) }}" aria-label="Próximo mês">{{ icone('dir') }}</a>
+      </div>
+      <table class="mini-calendario">
+        <thead><tr>{% for d in cabecalho_mini %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for sem in mini %}<tr class="{{ 'semana-atual' if sem.atual }}">{% for d in sem.dias %}
+          <td><a class="mini-dia{{ ' fora' if not d.do_mes }}{{ ' hoje' if d.hoje }}{{ ' selecionado' if d.selecionado }}{{ ' tem' if d.tem }}" href="{{ url(ref=d.iso) }}"{% if d.hoje %} aria-current="date"{% endif %}>{{ d.numero }}</a></td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </section>
+
+    <form method="get" class="cartao filtros-agenda" action="{{ url_for('principal.agenda') }}" data-auto-enviar>
+      <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="ref" value="{{ ref.isoformat() }}">
+      <input type="hidden" name="filtrado" value="1">
+      {% if busca %}<input type="hidden" name="q" value="{{ busca }}">{% endif %}
+      <fieldset><legend>Status</legend>
+        {% for s in status_ordem %}<label class="chk"><input type="checkbox" name="status" value="{{ s }}"{{ ' checked' if s in status_sel }}><span class="ponto {{ s }}" aria-hidden="true"></span> {{ status_nomes[s] }}</label>{% endfor %}
+      </fieldset>
+      {% if not escopo %}<fieldset><legend>Profissionais</legend>
+        <div class="busca pequena"><label class="so-leitor" for="busca-prof">Buscar profissional pelo nome</label>{{ icone('lupa') }}
+          <input type="search" id="busca-prof" placeholder="Buscar por nome" autocomplete="off" data-filtrar-lista="lista-profs"></div>
+        <div id="lista-profs" class="lista-checks">
+          {% for f in profissionais %}<label class="chk" data-nome="{{ f.nome }}"><input type="checkbox" name="profs" value="{{ f.id }}"{{ ' checked' if f.id in profs_sel }}> <span>{{ f.nome }}<small>{{ f.especialidade }}</small></span></label>{% endfor %}
+          <label class="chk" data-nome="Sem profissional definido"><input type="checkbox" name="profs" value="0"{{ ' checked' if 0 in profs_sel }}> <span>Sem profissional definido</span></label>
+        </div>
+        <p class="nota">Sem nenhuma marcação, todos os profissionais aparecem.</p>
+      </fieldset>{% else %}<p class="nota">Você vê apenas a sua própria agenda.</p>{% endif %}
+      <noscript><button class="botao pequeno">Aplicar filtros</button></noscript>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+{% block dialogos %}
+{% for c in colunas %}{% for e in c.eventos %}{{ dialogo_evento(e) }}{% endfor %}{% endfor %}
+{% for e in fora_da_grade %}{{ dialogo_evento(e) }}{% endfor %}
+<dialog id="dlg-livres" class="dialogo" aria-labelledby="t-livres">
+  <div class="dialogo-topo"><h2 id="t-livres">Horários livres</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  {% if texto_livres %}
+  <div class="dialogo-corpo"><label class="so-leitor" for="txt-livres">Mensagem</label><textarea id="txt-livres" rows="9" data-texto-whatsapp="zap-livres">{{ texto_livres }}</textarea></div>
+  <div class="dialogo-rodape"><a id="zap-livres" class="botao zap" href="{{ whatsapp_livres }}" target="_blank" rel="noopener noreferrer">{{ icone('conversa') }} Abrir no WhatsApp</a>
+    <button type="button" class="botao secundario" data-copiar-texto="txt-livres">Copiar</button></div>
+  {% elif destaque %}<div class="dialogo-corpo"><p>Não sobrou horário livre para {{ destaque.nome }} {{ 'nesta semana' if vista == 'semana' else 'neste dia' }}. Avance para a próxima {{ 'semana' if vista == 'semana' else 'data' }}.</p></div><div class="dialogo-rodape"></div>
+  {% elif escopo or profs_sel %}<div class="dialogo-corpo"><p>Para calcular os horários livres, é preciso ter um profissional com dias e horários de atendimento cadastrados. O administrador faz isso em Usuários.</p></div><div class="dialogo-rodape"></div>
+  {% else %}<div class="dialogo-corpo"><p>De qual profissional?</p><div class="escolha-prof">{% for f in profissionais %}<a class="botao secundario" href="{{ url(filtrado=1, profs=f.id) }}">{{ f.nome }}</a>{% endfor %}</div></div><div class="dialogo-rodape"></div>{% endif %}
+</dialog>
+{% include "_agenda_dialogo.html" %}
 {% endblock %}

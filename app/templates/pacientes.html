@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titulo %}Pacientes{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <h1>Pacientes</h1>
+  <div class="acoes-pagina">
+    {% if usuario.perfil == 'administrador' %}<a class="botao secundario" href="{{ url_for('principal.pacientes', arquivados=(none if ver_arquivados else 1)) }}">{{ icone('arquivo') }} {{ 'Ocultar arquivados' if ver_arquivados else 'Mostrar arquivados' }}</a>{% endif %}
+    {% if pode_cadastrar %}<a class="botao" href="{{ url_for('principal.paciente_novo') }}">{{ icone('mais') }} Novo paciente</a>{% endif %}
+  </div>
+</div>
+{% if n_duplicados %}<div class="alerta aviso" role="status">{{ icone('alerta') }}<div>Há {{ n_duplicados }} nome{{ '' if n_duplicados == 1 else 's' }} com mais de um cadastro. <a href="{{ url_for('admin.duplicados') }}">Conferir cadastros com o mesmo nome</a>.</div></div>{% endif %}
+<section class="cartao">
+  <div class="filtros">
+    <div class="busca"><label class="so-leitor" for="busca-pacientes">Buscar paciente pelo nome</label>{{ icone('lupa') }}
+      <input type="search" id="busca-pacientes" placeholder="Buscar pelo nome" autocomplete="off" data-filtro-busca="tabela-pacientes"></div>
+    <div><label class="so-leitor" for="filtro-servico">Filtrar por atendimento</label>
+      <select id="filtro-servico" data-filtro-servico="tabela-pacientes"><option value="">Todos os atendimentos</option>{% for s in servicos %}<option>{{ s }}</option>{% endfor %}</select></div>
+    <span class="contagem" id="contagem-tabela-pacientes" aria-live="polite">{{ pacientes | length }} paciente{{ '' if pacientes | length == 1 else 's' }}</span>
+  </div>
+  <div class="rolagem">
+    <table class="tabela" id="tabela-pacientes">
+      <thead><tr><th scope="col">Nome</th><th scope="col">Idade</th><th scope="col">Atendimento</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+      <tbody>
+      {% for p in pacientes %}
+      <tr data-nome="{{ p.nome }}" data-servico="{{ p.servico }}">
+        <td><a href="{{ url_for('principal.ficha', pid=p.id) }}"><strong>{{ p.nome }}</strong></a></td>
+        <td>{% if p.idade is not none %}{{ p.idade }} anos{% else %}<span class="nota">sem idade</span>{% endif %}{% if not p.data_nascimento %} <span class="chip incompleto" title="Falta a data de nascimento">Cadastro incompleto</span>{% endif %}</td>
+        <td><span class="chip">{{ p.servico }}</span>{% if not p.ativo %} <span class="chip arquivado">Arquivado</span>{% endif %}</td>
+        <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('principal.ficha', pid=p.id) }}">Abrir ficha</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="vazio" id="sem-resultados-tabela-pacientes" hidden>Nenhum paciente encontrado com esse filtro.</p>
+  {% if not pacientes %}<p class="vazio">Nenhum paciente cadastrado ainda.{% if pode_cadastrar %} Use o botão "Novo paciente".{% endif %}</p>{% endif %}
+</section>
+{% endblock %}

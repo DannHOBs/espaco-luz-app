@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, chip_cobranca %}
+{% block titulo %}Cobrança{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <div><h1 class="nome-paciente">Cobrança de {{ c.paciente_nome }}</h1><p class="sub">{{ c.descricao }}</p></div>
+  <div class="acoes-pagina">
+    <a class="botao secundario" href="{{ url_for('financeiro.lista') }}">Voltar</a>
+    <a class="botao secundario" href="{{ url_for('principal.ficha', pid=c.paciente_id, aba='financeiro') }}">Abrir ficha</a>
+    {% if c.agendamento_id %}<a class="botao secundario" href="{{ url_for('principal.atendimento', aid=c.agendamento_id) }}">Ver atendimento</a>{% endif %}
+  </div>
+</div>
+{{ alerta(msg, msg_ok) }}
+
+<section class="cartao" aria-labelledby="t-cobranca">
+  <h2 id="t-cobranca">Cobrança nº {{ c.id }} {{ chip_cobranca(c.situacao) }}</h2>
+  <dl class="dados">
+    <div><dt>Valor</dt><dd><strong>{{ c.valor_centavos | real }}</strong></dd></div>
+    <div><dt>Já pago</dt><dd>{{ c.pago | real }}</dd></div>
+    <div><dt>Saldo</dt><dd>{{ '—' if c.situacao in ('paga', 'cancelada') else (c.saldo | real) }}</dd></div>
+    <div><dt>Vencimento</dt><dd>{{ c.vencimento | br }}</dd></div>
+    <div><dt>Criada em</dt><dd>{{ c.criado_em[8:10] }}/{{ c.criado_em[5:7] }}/{{ c.criado_em[0:4] }} por {{ c.criado_por }}</dd></div>
+    {% if c.status == 'cancelada' %}<div><dt>Cancelamento</dt><dd>{{ c.cancelada_em[8:10] }}/{{ c.cancelada_em[5:7] }}/{{ c.cancelada_em[0:4] }} por {{ c.cancelada_por }} · {{ motivos_cancelamento.get(c.motivo_cancelamento, c.motivo_cancelamento) }}</dd></div>{% endif %}
+  </dl>
+</section>
+
+<section class="cartao" aria-labelledby="t-pagamentos">
+  <h2 id="t-pagamentos">Pagamentos</h2>
+  {% if pagamentos %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Data</th><th scope="col" class="num">Valor</th><th scope="col">Forma</th><th scope="col">Registrado por</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+    <tbody>{% for p in pagamentos %}<tr{{ ' class=estornado' if p.estornado_em }}>
+      <td>{{ p.pago_em | br }}</td><td class="num">{{ p.valor_centavos | real }}</td><td>{{ formas.get(p.forma, p.forma) }}</td>
+      <td>{{ p.recebido_por }}{% if p.estornado_em %}<br><span class="chip cancelado">Estornado</span> <span class="nota">em {{ p.estornado_em[8:10] }}/{{ p.estornado_em[5:7] }}/{{ p.estornado_em[0:4] }} por {{ p.estornado_por }} · {{ motivos_estorno.get(p.motivo_estorno, p.motivo_estorno) }}</span>{% endif %}</td>
+      <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('financeiro.recibo', pgid=p.id) }}" target="_blank" rel="noopener">{{ icone('documento') }} Recibo</a>
+        {% if pode_estornar and not p.estornado_em %}
+        <form method="post" action="{{ url_for('financeiro.estornar', pgid=p.id) }}" class="form-estorno">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="so-leitor" for="est-{{ p.id }}">Motivo do estorno</label>
+          <select id="est-{{ p.id }}" name="motivo" required>{% for chave, nome in motivos_estorno.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select>
+          <button class="botao pequeno perigo" data-confirmar="Estornar o pagamento de {{ p.valor_centavos | real }}? O pagamento continua no histórico, marcado como estornado." data-confirmar-titulo="Estornar pagamento" data-confirmar-botao="Estornar">Estornar</button></form>
+        {% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum pagamento registrado.</p>{% endif %}
+</section>
+
+{% if pode_pagar %}
+<section class="cartao" aria-labelledby="t-pagar">
+  <h2 id="t-pagar">Registrar pagamento</h2>
+  <p class="nota">Pode ser o valor total ou parte dele (saldo: {{ c.saldo | real }}). Depois de registrar, abra o recibo para imprimir.</p>
+  <form method="post" action="{{ url_for('financeiro.pagamento', cid=c.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="linha-campos tres">
+      <div class="campo"><label for="p-valor">Valor (R$)</label><input id="p-valor" name="valor" type="text" inputmode="decimal" value="{{ c.saldo | valor_campo }}" required></div>
+      <div class="campo"><label for="p-forma">Forma de pagamento</label>
+        <select id="p-forma" name="forma" required>{% for chave, nome in formas.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="p-data">Data do pagamento</label><input id="p-data" name="data" type="date" value="{{ hoje }}" max="{{ hoje }}" required></div>
+    </div>
+    <div class="acoes-form"><button class="botao">Registrar pagamento</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if pode_cancelar %}
+<section class="cartao" aria-labelledby="t-cancelar">
+  <h2 id="t-cancelar">Cancelar cobrança</h2>
+  <p class="nota">A cobrança continua no histórico, marcada como cancelada.</p>
+  <form method="post" action="{{ url_for('financeiro.cancelar', cid=c.id) }}" class="form-linha">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="linha-campos">
+      <div class="campo"><label for="x-motivo">Motivo</label>
+        <select id="x-motivo" name="motivo" required>{% for chave, nome in motivos_cancelamento.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></div>
+      <div class="acoes-form"><button class="botao perigo" data-confirmar="Cancelar a cobrança de {{ c.valor_centavos | real }} de {{ c.paciente_nome }}?" data-confirmar-titulo="Cancelar cobrança" data-confirmar-botao="Cancelar cobrança">Cancelar cobrança</button></div>
+    </div>
+  </form>
+</section>
+{% elif c.status == 'ativa' and tem_pagamento_ativo and pode_estornar %}
+<section class="cartao"><p class="nota">Para cancelar esta cobrança, estorne antes os pagamentos registrados.</p></section>
+{% endif %}
+{% endblock %}

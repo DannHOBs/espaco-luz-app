@@ -1,0 +1,18 @@
+{% extends "base_simples.html" %}
+{% from "_macros.html" import alerta %}
+{% block titulo %}Primeiro acesso{% endblock %}
+{% block conteudo %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <h2>Primeiro acesso</h2>
+  <p class="ajuda">Este é o primeiro uso do Espaço Luz neste computador. Crie a conta do <strong>administrador</strong>, que depois cadastra os demais usuários.</p>
+  {{ alerta(erro) }}
+  <div class="campo"><label for="nome">Seu nome</label><input id="nome" name="nome" value="{{ dados.nome }}" autocomplete="name" maxlength="80" autofocus required></div>
+  <div class="campo"><label for="u">Usuário (para entrar)</label><input id="u" name="u" value="{{ dados.usuario }}" autocomplete="username" maxlength="40" required>
+    <small>Letras minúsculas, números, ponto, hífen ou sublinhado. Exemplo: danilo</small></div>
+  <div class="campo"><label for="s">Senha (mínimo 10 caracteres)</label><input id="s" name="s" type="password" autocomplete="new-password" required></div>
+  <div class="campo"><label for="r">Repita a senha</label><input id="r" name="r" type="password" autocomplete="new-password" required></div>
+  <p class="ajuda">Anote a senha em lugar seguro. Depois de entrar, faça um backup no menu Backup.</p>
+  <button class="botao grande cheio">Criar administrador e continuar</button>
+</form>
+{% endblock %}

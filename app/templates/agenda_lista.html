@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, linha_agenda with context %}
+{% block titulo %}Agenda{% endblock %}
+{% block conteudo %}
+<div class="agenda-topo">
+  <div class="agenda-titulo"><h1>Agenda</h1></div>
+  <div class="agenda-acoes">
+    {% include "_agenda_vistas.html" %}
+    <button class="botao destaque" type="button" data-abrir-dialogo="dlg-agendar">{{ icone('mais') }} Agendar</button>
+  </div>
+</div>
+{{ alerta(msg, msg_ok) }}
+<div class="barra-filtros">
+  <div class="abas-filtro" role="group" aria-label="Período">
+    {% for chave, nome in (('todos', 'Todos'), ('semana', 'Próximos 7 dias'), ('hoje', 'Hoje')) %}
+    <a class="filtro{{ ' ativo' if chave == periodo }}" aria-current="{{ 'true' if chave == periodo else 'false' }}" href="{{ url_for('principal.agenda', vista='lista', periodo=chave, prof=prof_filtro) }}">{{ nome }}</a>
+    {% endfor %}
+  </div>
+  {% if not escopo %}<form method="get" class="filtro-prof" action="{{ url_for('principal.agenda') }}">
+    <input type="hidden" name="vista" value="lista"><input type="hidden" name="periodo" value="{{ periodo }}">
+    <label for="fp">Profissional</label>
+    <select id="fp" name="prof"><option value="">Todos</option>{% for f in profissionais %}<option value="{{ f.id }}"{{ ' selected' if f.id == prof_filtro }}>{{ f.nome }}</option>{% endfor %}</select>
+    <button class="botao pequeno secundario">Filtrar</button>
+  </form>{% else %}<p class="nota">Você vê apenas a sua própria agenda.</p>{% endif %}
+</div>
+
+{% if atrasados %}
+<section class="cartao com-aviso" aria-labelledby="t-atrasados">
+  <h2 id="t-atrasados">{{ icone('relogio') }} Sem baixa (dias anteriores)</h2>
+  <p class="nota">Estes atendimentos já passaram e continuam como "Agendado". Marque como realizado, faltou ou cancelado.</p>
+  <ul class="lista-agenda">{% for a in atrasados %}{{ linha_agenda(a, true) }}{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% for g in grupos %}
+<section class="cartao">
+  <h2 class="dia">{{ g.rotulo }}</h2>
+  <ul class="lista-agenda">{% for a in g['itens'] %}{{ linha_agenda(a) }}{% endfor %}</ul>
+</section>
+{% else %}
+<section class="cartao"><p class="vazio">Nenhum atendimento {{ 'hoje' if periodo == 'hoje' else ('nos próximos 7 dias' if periodo == 'semana' else 'agendado daqui para frente') }}.</p></section>
+{% endfor %}
+<p class="nota">Atendimento: terça e sexta-feira, das 9h às 16h.</p>
+{% endblock %}
+{% block dialogos %}{% include "_agenda_dialogo.html" %}{% endblock %}

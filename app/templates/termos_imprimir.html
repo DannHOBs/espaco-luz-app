@@ -1,0 +1,31 @@
+<!doctype html>
+{% from "_folha_termo.html" import folha_termo %}
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termos · {{ p.nome }}</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="pagina-termo" data-inatividade="{{ segundos_inatividade }}">
+<div class="barra-termo nao-imprime">
+  <a class="botao secundario" href="{{ url_for('principal.termos_do_paciente', pid=p.id) }}">Escolher outros termos</a>
+  <a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id) }}">Voltar para a ficha</a>
+  <button class="botao" type="button" data-imprimir>Imprimir {{ folhas | length }} termo{{ '' if folhas | length == 1 else 's' }}</button>
+  <p class="nota">Dica: na janela de impressão, escolha "Microsoft Print to PDF" para salvar em arquivo.</p>
+</div>
+{% set com_falta = folhas | selectattr('faltando') | list %}
+{% if com_falta %}
+<div class="alerta aviso avisos-termo nao-imprime" role="status"><div>
+  <strong>Faltam dados no cadastro.</strong> Estes trechos vão sair com uma linha em branco para preencher à mão:
+  <ul>{% for f in com_falta %}<li><strong>{{ f.nome }}:</strong> {{ f.faltando | join(', ') }}.</li>{% endfor %}</ul>
+  <a href="{{ url_for('principal.paciente_editar_form', pid=p.id) }}">Completar o cadastro do paciente</a>
+  {% if folhas | selectattr('falta_clinica') | list %} · Dados da clínica:
+    {% if eh_admin %}<a href="{{ url_for('admin.termo_editar') }}">preencher agora</a>{% else %}peça ao administrador para preencher.{% endif %}{% endif %}
+</div></div>
+{% endif %}
+{% for f in folhas %}{{ folha_termo(clinica, f.paragrafos, f.assinantes, p.nome, hoje, f.continua) }}{% endfor %}
+</body>
+</html>

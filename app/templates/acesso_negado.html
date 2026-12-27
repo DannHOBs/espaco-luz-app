@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% block titulo %}Acesso não permitido{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Acesso não permitido</h1>
-<div class="card"><p>O seu perfil não tem permissão para acessar esta tela ou realizar esta ação.</p>
-<p class="nota">Se você precisa dessa permissão, fale com o administrador do sistema.</p></div>
+<div class="cabecalho-pagina"><h1>Acesso não permitido</h1></div>
+<section class="cartao"><p>O seu perfil não tem permissão para acessar esta tela ou realizar esta ação.</p>
+<p class="nota">Se você precisa dessa permissão, fale com o administrador do sistema.</p>
+<p><a class="botao secundario" href="{{ url_for('principal.home') }}">Voltar ao início</a></p></section>
 {% endblock %}

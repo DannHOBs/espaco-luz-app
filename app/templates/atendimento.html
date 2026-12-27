@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, chip_status, chip_confirmacao, chip_cobranca, botoes_status with context %}
+{% block titulo %}Atendimento{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <div><h1 class="nome-paciente">Atendimento de {{ a.nome }}</h1>
+    <p class="sub">{{ a.data_rotulo }} · {{ a.rotulo }} · {{ a.tipo }}</p></div>
+  <div class="acoes-pagina">
+    <a class="botao secundario" href="{{ url_for('principal.ficha', pid=a.paciente_id) }}">Abrir ficha</a>
+    <a class="botao secundario" href="{{ url_for('principal.agenda', vista='dia', ref=a.data) }}">{{ icone('calendario') }} Ver na agenda</a>
+  </div>
+</div>
+{{ alerta(msg, msg_ok) }}
+
+<section class="cartao" aria-labelledby="t-dados">
+  <h2 id="t-dados">Atendimento</h2>
+  <dl class="dados">
+    <div><dt>Data e horário</dt><dd>{{ a.data | br }} · {{ a.rotulo }}</dd></div>
+    <div><dt>Profissional</dt><dd>{% if a.profissional_nome %}{{ a.profissional_nome }} <span class="nota">({{ a.profissional_especialidade }})</span>{% else %}<span class="nota">a definir</span>{% endif %}</dd></div>
+    <div><dt>Situação</dt><dd>{{ chip_status(a.status) }} {{ chip_confirmacao(a) }}</dd></div>
+    <div><dt>Confirmação</dt><dd>
+      {% if a.confirmado_em %}{{ a.confirmado_em[8:10] }}/{{ a.confirmado_em[5:7] }} às {{ a.confirmado_em[11:16] }}, com {{ a.confirmado_com }}
+        <span class="nota">({{ meios[a.confirmado_meio] if a.confirmado_meio in meios else a.confirmado_meio }}; registrado por {{ a.confirmado_por }})</span>
+      {% else %}<span class="nota">ainda não confirmado</span>{% endif %}</dd></div>
+  </dl>
+  {% if a.status == 'agendado' %}<div class="acoes-dialogo acoes-linha">{{ botoes_status(a, false) }}</div>{% endif %}
+</section>
+
+{% if cobranca or pode_criar_cobranca %}
+<section class="cartao" aria-labelledby="t-cobranca">
+  <h2 id="t-cobranca">Cobrança</h2>
+  {% if cobranca %}<p>{{ cobranca.valor_centavos | real }} · vence em {{ cobranca.vencimento | br }} · {{ chip_cobranca(cobranca.situacao) }}
+    {% if cobranca.situacao not in ('paga', 'cancelada') %}<span class="nota">(saldo {{ cobranca.saldo | real }})</span>{% endif %}
+    <a href="{{ url_for('financeiro.ver', cid=cobranca.id) }}">Abrir cobrança</a></p>
+  {% else %}<p class="nota">Este atendimento ainda não tem cobrança.</p>
+  <a class="botao" href="{{ url_for('financeiro.nova', aid=a.id) }}">{{ icone('moeda') }} Criar cobrança</a>{% endif %}
+</section>
+{% endif %}
+
+{% if evolucao or pode_registrar_evolucao %}
+<section class="cartao" aria-labelledby="t-evolucao">
+  <h2 id="t-evolucao">Evolução</h2>
+  {% if evolucao %}<p>Evolução registrada em {{ evolucao.data | br }}. <a href="{{ url_for('principal.ficha', pid=a.paciente_id, aba='evolucoes') }}">Abrir evoluções do paciente</a></p>
+  {% else %}<p class="nota">Ainda não há evolução deste atendimento.</p>
+  <a class="botao" href="{{ url_for('principal.relatorio_novo', aid=a.id) }}">{{ icone('documento') }} Registrar evolução</a>{% endif %}
+</section>
+{% endif %}
+
+{% if registros_habilidade or pode_criar_registro %}
+<section class="cartao" aria-labelledby="t-registros">
+  <div class="cabecalho-secao topo-secao"><h2 id="t-registros">Registro de habilidades</h2>
+    {% if pode_criar_registro %}<a class="botao pequeno secundario" href="{{ url_for('registros.registro_novo', pid=a.paciente_id) }}">{{ icone('mais') }} Novo registro</a>{% endif %}</div>
+  {% if registros_habilidade %}
+  <ul class="lista-registros">
+    {% for r in registros_habilidade %}
+    <li><a href="{{ url_for('registros.registro', rid=r.id) }}"><strong>{{ r.habilidade_nome }}</strong></a>
+      {% if r.sessao %}<span class="chip realizado">Lançada: {{ r.sessao.acertos }} de {{ r.tentativas }}{% if r.sessao.linha_de_base %} (linha de base){% endif %}</span>
+        {% if r.sessao_editavel %}<a class="botao pequeno secundario" href="{{ url_for('registros.sessao_editar', sid=r.sessao.id) }}">Corrigir</a>{% endif %}
+      {% elif r.pode_lancar %}<a class="botao pequeno" href="{{ url_for('registros.sessao_nova', rid=r.id, aid=a.id) }}">Lançar sessão</a>
+      {% else %}<span class="nota">sem sessão neste atendimento</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if a.data > hoje %}<p class="nota">As sessões são lançadas no dia do atendimento ou depois.</p>{% endif %}
+  {% else %}<p class="nota">Este paciente ainda não tem registro de habilidade em andamento.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if pode_confirmar %}
+<section class="cartao" aria-labelledby="t-confirmar">
+  <h2 id="t-confirmar">Confirmar presença</h2>
+  <p class="nota">O programa não envia mensagens. Fale com a família pelo meio de costume e registre aqui o que ficou combinado.</p>
+  {% if contatos %}
+  <table class="tabela contatos">
+    <thead><tr><th scope="col">Contato</th><th scope="col">Telefone</th></tr></thead>
+    <tbody>{% for c in contatos %}<tr><td><strong>{{ c.nome }}</strong> <span class="nota">{{ c.papel }}{{ ' · contato principal' if loop.first and c.chave.startswith('r') }}</span></td><td>{{ c.telefone_fmt }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="vazio">Nenhum telefone cadastrado. Peça à recepção para completar o cadastro do paciente.</p>{% endif %}
+  <div class="campo"><label for="msg-pronta">Mensagem pronta</label>
+    <textarea id="msg-pronta" rows="3" readonly>{{ mensagem_pronta }}</textarea>
+    <button type="button" class="botao pequeno secundario" data-copiar-texto="msg-pronta">Copiar mensagem</button></div>
+
+  <form method="post" action="{{ url_for('principal.agenda_confirmar', aid=a.id) }}" class="form-linha">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="linha-campos tres">
+      <div class="campo"><label for="c-quem">Falei com</label>
+        <select id="c-quem" name="quem" required>
+          {% for c in contatos %}<option value="{{ c.chave }}">{{ c.nome }} ({{ c.papel }})</option>{% endfor %}
+          <option value="outra">Outra pessoa</option></select></div>
+      <div class="campo"><label for="c-meio">Por qual meio</label>
+        <select id="c-meio" name="meio" required>{% for chave, nome in meios.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></div>
+      <div class="acoes-form"><button class="botao">{{ 'Registrar de novo' if a.confirmado_em else 'Registrar confirmação' }}</button></div>
+    </div>
+  </form>
+  {% if a.confirmado_em %}
+  <form method="post" action="{{ url_for('principal.agenda_desfazer_confirmacao', aid=a.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="botao pequeno perigo" data-confirmar="Desfazer a confirmação do atendimento de {{ a.nome }} em {{ a.data | br }}?" data-confirmar-titulo="Desfazer confirmação" data-confirmar-botao="Desfazer">Desfazer confirmação</button></form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if pode_reagendar %}
+<section class="cartao" aria-labelledby="t-reagendar">
+  <h2 id="t-reagendar">Reagendar</h2>
+  <p class="nota">O atendimento continua o mesmo, com o novo dia e horário. A confirmação anterior deixa de valer e a mudança fica registrada no histórico abaixo.</p>
+  <form method="post" action="{{ url_for('principal.agenda_reagendar', aid=a.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="linha-campos tres">
+      <div class="campo"><label for="r-data">Nova data</label><input id="r-data" name="data" type="date" value="{{ a.data if a.data >= hoje else hoje }}" min="{{ hoje }}" required></div>
+      <div class="campo"><label for="r-hora">Novo horário</label><input id="r-hora" name="hora" type="time" value="{{ a.hora }}" min="06:00" max="21:55" step="300" required></div>
+      <div class="campo"><label for="r-dur">Duração</label>
+        <select id="r-dur" name="duracao">{% for m in duracoes %}<option value="{{ m }}"{{ ' selected' if m == a.duracao_min }}>{{ m }} min</option>{% endfor %}</select></div>
+    </div>
+    <div class="linha-campos">
+      <div class="campo"><label for="r-prof">Profissional</label>
+        <select id="r-prof" name="prof">{% if not escopo %}<option value="">A definir</option>{% endif %}{% for f in profissionais %}<option value="{{ f.id }}"{{ ' selected' if f.id == prof_padrao }}>{{ f.nome }} ({{ f.especialidade }})</option>{% endfor %}</select></div>
+      <div class="campo"><label for="r-motivo">Motivo</label>
+        <select id="r-motivo" name="motivo" required>{% for chave, nome in motivos.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select></div>
+    </div>
+    {% if usuario.perfil == 'administrador' %}<label class="chk"><input type="checkbox" name="encaixe" value="1"> Encaixe: reagendar mesmo fora do horário de atendimento do profissional</label>{% endif %}
+    <div class="acoes-form"><button class="botao">Reagendar</button></div>
+  </form>
+</section>
+{% elif a.status == 'agendado' %}
+<section class="cartao"><p class="nota">Este paciente está arquivado: restaure a ficha para poder reagendar.</p></section>
+{% endif %}
+
+<section class="cartao" aria-labelledby="t-historico">
+  <h2 id="t-historico">Histórico de reagendamentos</h2>
+  {% if historico %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Quando</th><th scope="col">De</th><th scope="col">Para</th><th scope="col">Motivo</th><th scope="col">Por</th></tr></thead>
+    <tbody>{% for h in historico %}<tr>
+      <td>{{ h.quando[8:10] }}/{{ h.quando[5:7] }}/{{ h.quando[0:4] }} {{ h.quando[11:16] }}</td>
+      <td>{{ h.de_data | br }} {{ h.de_hora }}{% if h.de_profissional %} <span class="nota">{{ h.de_profissional }}</span>{% endif %}</td>
+      <td>{{ h.para_data | br }} {{ h.para_hora }}{% if h.para_profissional %} <span class="nota">{{ h.para_profissional }}</span>{% endif %}</td>
+      <td>{{ motivos[h.motivo] if h.motivo in motivos else h.motivo }}</td><td>{{ h.por_usuario }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Este atendimento nunca foi reagendado.</p>{% endif %}
+</section>
+{% endblock %}

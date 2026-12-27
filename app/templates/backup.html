@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Backup e restauração{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><div><h1>Backup e restauração</h1>
+  <p class="sub">{% if ultimo %}Último backup criptografado: {{ ultimo.strftime('%d/%m/%Y às %H:%M') }}{% else %}Nenhum backup criptografado ainda{% endif %}</p></div></div>
+{% for categoria, texto in avisos %}{{ alerta(texto, categoria == 'ok') }}{% endfor %}
+
+{% if resultado %}
+<div class="alerta ok" role="status">{{ icone('check') }}<div><strong>Backup {{ arquivo_verificado }} verificado: está íntegro e pode ser restaurado.</strong><br>
+  {% if resultado.criado_em %}Criado em {{ resultado.criado_em[:10] | br }} às {{ resultado.criado_em[11:16] }}{% if resultado.versao_programa %} (programa {{ resultado.versao_programa }}){% endif %}. {% endif %}
+  Contém {{ resultado.contagens.pacientes }} paciente{{ '' if resultado.contagens.pacientes == 1 else 's' }},
+  {{ resultado.contagens.usuarios }} usuário{{ '' if resultado.contagens.usuarios == 1 else 's' }},
+  {{ resultado.contagens.atendimentos }} atendimento{{ '' if resultado.contagens.atendimentos == 1 else 's' }} e
+  {{ resultado.contagens.relatorios }} {{ 'evolução' if resultado.contagens.relatorios == 1 else 'evoluções' }}.</div></div>
+{% endif %}
+
+<div class="duas-colunas iguais">
+  <section class="cartao formulario" aria-labelledby="t-criar">
+    <h2 id="t-criar">Criar backup</h2>
+    <p class="nota">O backup guarda todos os dados (pacientes, agenda, relatórios, usuários) num único arquivo protegido por senha.
+      Qualquer pessoa com o arquivo, mas sem a senha, não consegue ler nada.</p>
+    <form method="post" action="{{ url_for('admin.backup_criar') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="campo"><label for="bs">Senha do backup (mínimo {{ senha_minima }} caracteres)</label><input id="bs" name="senha" type="password" autocomplete="new-password" required></div>
+      <div class="campo"><label for="br">Repita a senha</label><input id="br" name="repita" type="password" autocomplete="new-password" required></div>
+      <div class="campo"><label for="bc">Salvar uma cópia também em (opcional)</label><input id="bc" name="copia_em" autocomplete="off" placeholder="Por exemplo: E:\ (pen drive)"></div>
+      <p class="nota"><strong>Guarde esta senha em lugar seguro.</strong> O sistema não a guarda e não consegue recuperá-la: sem ela, o backup não abre.</p>
+      <div class="acoes-form"><button class="botao">{{ icone('arquivo') }} Criar backup agora</button></div>
+    </form>
+  </section>
+  <div class="coluna">
+    <section class="cartao" aria-labelledby="t-pasta">
+      <h2 id="t-pasta">Onde ficam os backups</h2>
+      <p>Pasta: <code class="caminho">{{ pasta }}</code></p>
+      <p class="nota">Copie os arquivos <strong>.eluzbak</strong> para um pen drive ou outro computador para ter uma cópia fora deste computador.</p>
+      <form method="post" action="{{ url_for('admin.backup_abrir_pasta') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="botao secundario">Abrir a pasta de backups</button></form>
+    </section>
+    <section class="cartao formulario" aria-labelledby="t-importar">
+      <h2 id="t-importar">Importar backup de outro computador</h2>
+      <form method="post" action="{{ url_for('admin.backup_importar') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <div class="campo"><label for="bi">Arquivo de backup (.eluzbak)</label><input id="bi" name="arquivo" type="file" accept=".eluzbak" required></div>
+        <div class="acoes-form"><button class="botao secundario">Importar</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<section class="cartao" aria-labelledby="t-lista">
+  <h2 id="t-lista">Backups guardados</h2>
+  {% if itens %}
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Arquivo</th><th scope="col">Tipo</th><th scope="col">Tamanho</th><th scope="col">Data</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+    <tbody>
+    {% for i in itens %}
+    <tr>
+      <td><strong>{{ i.nome }}</strong></td>
+      <td>{% if i.criptografado %}<span class="chip realizado">Criptografado</span>{% else %}<span class="chip">Cópia automática (sem senha)</span>{% endif %}</td>
+      <td>{{ i.tamanho | tamanho }}</td>
+      <td>{{ i.quando.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td class="acoes-tabela">
+        <button class="botao pequeno secundario" type="button" data-abrir-dialogo="dlg-ver-{{ loop.index }}">Verificar</button>
+        <button class="botao pequeno" type="button" data-abrir-dialogo="dlg-rest-{{ loop.index }}">Restaurar</button>
+        <form class="em-linha" method="post" action="{{ url_for('admin.backup_excluir') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="arquivo" value="{{ i.nome }}">
+          <button class="botao pequeno perigo" data-confirmar="Excluir o arquivo {{ i.nome }}? Esta ação não pode ser desfeita." data-confirmar-titulo="Excluir backup" data-confirmar-botao="Excluir">Excluir</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum backup guardado ainda.</p>{% endif %}
+</section>
+
+<section class="cartao formulario" aria-labelledby="t-copias">
+  <h2 id="t-copias">Cópias automáticas (sem senha)</h2>
+  <p class="nota">O programa faz uma cópia do banco antes de atualizar para uma versão nova e antes de restaurar um backup,
+    para poder desfazer um erro. Essas cópias <strong>não têm senha</strong>: não copie arquivos <strong>.db</strong> para pen drive ou nuvem.</p>
+  {% if copias.quantidade %}
+  <p>Agora: <strong>{{ copias.quantidade }} cópia{{ '' if copias.quantidade == 1 else 's' }}</strong> ({{ copias.bytes | tamanho }}).</p>
+  {% if copias.aguardando_backup %}<div class="alerta aviso" role="note">{{ icone('alerta') }}<div>{{ copias.aguardando_backup | length }} cópia{{ '' if copias.aguardando_backup | length == 1 else 's' }} já passou do prazo, mas só é apagada depois de um <strong>backup criptografado mais novo</strong>, para que os dados daquele momento continuem guardados. Crie um backup acima.</div></div>{% endif %}
+  {% else %}<p class="nota">Nenhuma cópia automática guardada agora.</p>{% endif %}
+  <form method="post" action="{{ url_for('admin.backup_prazo_copias') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="campo"><label for="pd">Apagar as cópias automáticas depois de</label>
+      <select id="pd" name="dias">{% for d in opcoes_dias %}<option value="{{ d }}"{{ ' selected' if d == dias_copias }}>{{ d }} dias</option>{% endfor %}</select></div>
+    <p class="nota">Só são apagadas quando já existe um backup criptografado mais novo que elas. A limpeza acontece ao abrir o programa e depois de cada backup.</p>
+    <div class="acoes-form"><button class="botao secundario">Salvar prazo</button></div>
+  </form>
+</section>
+
+<section class="cartao" aria-labelledby="t-seg">
+  <h2 id="t-seg">Segurança dos dados neste computador</h2>
+  <p class="nota">Os backups são criptografados (AES-256) com a senha que você escolhe. O banco de dados em uso neste computador <strong>não</strong> é
+    criptografado pelo programa: para proteger o computador inteiro, ative o <strong>BitLocker</strong> do Windows e use uma senha forte na conta do Windows.</p>
+</section>
+{% endblock %}
+{% block dialogos %}
+{% for i in itens %}
+<dialog id="dlg-ver-{{ loop.index }}" class="dialogo estreito" aria-labelledby="dlg-ver-{{ loop.index }}-t">
+  <form method="post" action="{{ url_for('admin.backup_verificar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="arquivo" value="{{ i.nome }}">
+    <div class="dialogo-topo"><h2 id="dlg-ver-{{ loop.index }}-t">Verificar backup</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo">
+      <p class="nota">Abre o arquivo e confere se está inteiro. Nada é alterado.</p>
+      {% if i.criptografado %}<div class="campo"><label for="vs-{{ loop.index }}">Senha do backup</label><input id="vs-{{ loop.index }}" name="senha" type="password" autocomplete="off" required></div>{% endif %}
+    </div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Verificar</button></div>
+  </form>
+</dialog>
+<dialog id="dlg-rest-{{ loop.index }}" class="dialogo" aria-labelledby="dlg-rest-{{ loop.index }}-t">
+  <form method="post" action="{{ url_for('admin.backup_restaurar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="arquivo" value="{{ i.nome }}">
+    <div class="dialogo-topo"><h2 id="dlg-rest-{{ loop.index }}-t">Restaurar backup</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo">
+      <div class="alerta aviso">{{ icone('alerta') }}<div>Restaurar <strong>substitui todos os dados atuais</strong> (pacientes, agenda, relatórios, usuários e senhas) pelos de <strong>{{ i.nome }}</strong>.
+        Uma cópia dos dados atuais é guardada automaticamente antes, e todos precisarão entrar de novo.</div></div>
+      {% if i.criptografado %}<div class="campo"><label for="rs-{{ loop.index }}">Senha do backup</label><input id="rs-{{ loop.index }}" name="senha" type="password" autocomplete="off" required></div>{% endif %}
+      <div class="campo"><label for="rc-{{ loop.index }}">Para confirmar, digite {{ palavra }}</label><input id="rc-{{ loop.index }}" name="confirmar" autocomplete="off" required></div>
+    </div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao perigo-cheio">Restaurar</button></div>
+  </form>
+</dialog>
+{% endfor %}
+{% endblock %}

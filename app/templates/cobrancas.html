@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta, chip_cobranca %}
+{% block titulo %}Cobranças{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <div><h1>Cobranças</h1>
+    <p class="sub">{% if escopo %}Mostrando só as cobranças dos seus atendimentos (consulta).{% else %}Valores a receber, pagamentos e recibos.{% endif %}</p></div>
+  {% if pode_gerir %}<div class="acoes-pagina"><a class="botao" href="{{ url_for('financeiro.nova') }}">{{ icone('mais') }} Nova cobrança</a></div>{% endif %}
+</div>
+{{ alerta(msg, msg_ok) }}
+
+<section class="indicadores" aria-label="Resumo financeiro">
+  <div class="indicador"><span class="valor">{{ resumo.a_receber | real }}</span><span class="rotulo-ind">A receber</span></div>
+  <div class="indicador{{ ' alerta-ind' if resumo.vencido }}"><span class="valor">{{ resumo.vencido | real }}</span><span class="rotulo-ind">Vencido ({{ resumo.vencidas }} cobrança{{ '' if resumo.vencidas == 1 else 's' }})</span></div>
+  <div class="indicador"><span class="valor">{{ resumo.recebido_no_mes | real }}</span><span class="rotulo-ind">Recebido neste mês</span></div>
+</section>
+
+<form method="get" class="cartao filtros-acessos" action="{{ url_for('financeiro.lista') }}">
+  <div class="campo"><label for="f-situacao">Situação</label>
+    <select id="f-situacao" name="situacao">{% for chave, nome in filtros_nomes.items() %}<option value="{{ chave }}"{{ ' selected' if situacao == chave }}>{{ nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-q">Paciente</label><input id="f-q" name="q" type="search" maxlength="60" value="{{ q }}" placeholder="Nome do paciente"></div>
+  <div class="campo"><label for="f-de">Vence de</label><input id="f-de" name="de" type="date" value="{{ de or '' }}"></div>
+  <div class="campo"><label for="f-ate">Até</label><input id="f-ate" name="ate" type="date" value="{{ ate or '' }}"></div>
+  <div class="acoes-form"><button class="botao">Filtrar</button>{% if filtrado %}<a class="botao secundario" href="{{ url_for('financeiro.lista') }}">Limpar</a>{% endif %}</div>
+</form>
+
+<section class="cartao">
+{% if cobrancas %}
+  <p class="nota">{{ total }} cobrança{{ '' if total == 1 else 's' }}. Página {{ pagina }} de {{ paginas }}.</p>
+  <div class="rolagem"><table class="tabela">
+    <thead><tr><th scope="col">Vencimento</th><th scope="col">Paciente</th><th scope="col">Descrição</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Saldo</th><th scope="col">Situação</th><th scope="col"><span class="so-leitor">Abrir</span></th></tr></thead>
+    <tbody>{% for c in cobrancas %}<tr>
+      <td>{{ c.vencimento | br }}</td>
+      <td><a href="{{ url_for('principal.ficha', pid=c.paciente_id, aba='financeiro') }}"><strong>{{ c.paciente_nome }}</strong></a></td>
+      <td>{{ c.descricao }}</td>
+      <td class="num">{{ c.valor_centavos | real }}</td>
+      <td class="num">{{ '—' if c.situacao in ('paga', 'cancelada') else (c.saldo | real) }}</td>
+      <td>{{ chip_cobranca(c.situacao) }}</td>
+      <td class="acoes-tabela"><a class="botao pequeno secundario" href="{{ url_for('financeiro.ver', cid=c.id) }}">Abrir</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if paginas > 1 %}
+  <nav class="paginacao" aria-label="Páginas das cobranças">
+    {% if pagina > 1 %}<a class="botao pequeno secundario" href="{{ link(pagina - 1) }}">Anterior</a>{% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}<a class="botao pequeno secundario" href="{{ link(pagina + 1) }}">Próxima</a>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}<p class="vazio">Nenhuma cobrança {{ 'com estes filtros' if filtrado else 'em aberto' }}.</p>{% endif %}
+</section>
+{% endblock %}

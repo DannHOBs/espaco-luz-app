@@ -35,6 +35,15 @@ def ontem():
     return (date.today() - timedelta(days=1)).isoformat()
 
 
+def cadastro(nome, anos=8, **extra):
+    """Formulário mínimo e válido do novo cadastro (dados fictícios)."""
+    nasc = date.today() - timedelta(days=int(365.25 * anos) + 30)
+    d = {"nome": nome, "data_nascimento": nasc.isoformat(), "servico": "ABA",
+         "r1_nome": "Responsável Fictício", "r1_telefone": "(12) 91234-5678"}
+    d.update(extra)
+    return d
+
+
 class BaseTeste(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp()
@@ -102,7 +111,7 @@ class BaseTeste(unittest.TestCase):
 # ======================================================================
 class TesteLogin(BaseTeste):
     def test_rotas_protegidas_redirecionam_para_login(self):
-        for url in ("/", "/agenda", "/paciente/1", "/relatorio/novo?pid=1", "/minha-senha",
+        for url in ("/", "/agenda", "/paciente/1?aba=evolucoes", "/relatorio/novo?pid=1", "/minha-senha",
                     "/admin/usuarios", "/admin/especialidades", "/admin/acessos"):
             r = self.c.get(url)
             self.assertEqual(r.status_code, 302, url)
@@ -240,7 +249,7 @@ class TesteRegistroDeAcessos(BaseTeste):
     def test_abrir_ficha_fica_registrado_sem_conteudo_clinico(self):
         c = self.logar("fono")
         self.relatorio(c, objetivos="CONTEUDO-CLINICO-XYZ")
-        c.get("/paciente/1")
+        c.get("/paciente/1?aba=evolucoes")
         with self.app.app_context():
             registros = str(db.listar_acessos())
         self.assertIn("ficha_aberta", registros)
@@ -277,7 +286,7 @@ class TesteSenhaPropria(BaseTeste):
 class TestePermissoes(BaseTeste):
     def test_recepcao_cadastra_paciente_e_agenda(self):
         c = self.logar("recep")
-        self.post("/novo", {"nome": "Maria", "idade": "8", "servico": "ABA"}, cliente=c)
+        self.post("/novo", cadastro("Maria"), cliente=c)
         self.assertEqual(self.contar("pacientes"), 2)
         r = self.post("/agenda/novo", {"pid": "1", "data": amanha(), "hora": "09:00", "tipo": "ABA"}, cliente=c)
         self.assertIn("msg=ok", r.headers["Location"])
@@ -290,15 +299,18 @@ class TestePermissoes(BaseTeste):
 
     def test_recepcao_nao_ve_conteudo_clinico(self):
         self.relatorio(self.logar("fono"), objetivos="CONTEUDO-FONO-ABC")
-        html = self.html(self.logar("recep"), "/paciente/1")
+        html = self.html(self.logar("recep"), "/paciente/1?aba=evolucoes")
         self.assertNotIn("CONTEUDO-FONO-ABC", html)
-        self.assertNotIn("Novo relatório", html)
+        self.assertNotIn("Nova evolução", html)
+        self.assertNotIn("Relatórios de sessão", html)  # a aba nem aparece para a recepção
         self.assertIn("não é exibido", html)
 
     def test_recepcao_nao_ve_link_registrar_sessao_mas_profissional_ve(self):
-        self.post("/agenda/novo", {"pid": "1", "data": amanha(), "hora": "09:00", "tipo": "ABA"}, cliente=self.logar("recep"))
-        self.assertNotIn("Registrar sessão", self.html(self.logar("recep"), "/agenda"))
-        self.assertIn("Registrar sessão", self.html(self.logar("fono"), "/agenda"))
+        # (passo 8) o profissional só vê os atendimentos dele: o atendimento é do "fono"
+        self.post("/agenda/novo", {"pid": "1", "data": amanha(), "hora": "09:00", "tipo": "ABA",
+                                   "prof": str(self.uid("fono"))}, cliente=self.logar("recep"))
+        self.assertNotIn("Registrar evolução", self.html(self.logar("recep"), "/agenda?vista=lista"))
+        self.assertIn("Registrar evolução", self.html(self.logar("fono"), "/agenda?vista=lista"))
 
     def test_so_administrador_acessa_area_administrativa(self):
         for login in ("psi", "fono", "recep"):
@@ -350,14 +362,14 @@ class TesteTravaDeRelatorios(BaseTeste):
     def test_padrao_psicologia_so_para_psicologos(self):
         with self.app.app_context():
             db.criar_usuario("psi2", "Outra Psi", HASH_TESTE, "profissional", self.esp["Psicólogo"])
-        html_fono = self.html(self.logar("fono"), "/paciente/1")
+        html_fono = self.html(self.logar("fono"), "/paciente/1?aba=evolucoes")
         self.assertNotIn("SEGREDO-PSI-111", html_fono)
         self.assertIn("Restrito", html_fono)
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("neuro"), "/paciente/1"))
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("recep"), "/paciente/1"))
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.admin, "/paciente/1"))
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi"), "/paciente/1"))
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi2"), "/paciente/1"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("neuro"), "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("recep"), "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.admin, "/paciente/1?aba=evolucoes"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi"), "/paciente/1?aba=evolucoes"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi2"), "/paciente/1?aba=evolucoes"))
 
     def test_rota_nao_entrega_conteudo_restrito_nem_ao_template(self):
         """Defesa em camadas: mesmo antes do HTML, o texto restrito não sai da rota."""
@@ -369,8 +381,8 @@ class TesteTravaDeRelatorios(BaseTeste):
 
         template_rendered.connect(guardar, self.app)
         try:
-            self.logar("fono").get("/paciente/1")
-            self.logar("recep").get("/paciente/1")
+            self.logar("fono").get("/paciente/1?aba=evolucoes")
+            self.logar("recep").get("/paciente/1?aba=evolucoes")
         finally:
             template_rendered.disconnect(guardar, self.app)
         self.assertEqual(len(capturado), 2)
@@ -379,34 +391,34 @@ class TesteTravaDeRelatorios(BaseTeste):
         self.assertEqual(capturado[1], [])  # recepção: nenhuma linha clínica
 
     def test_relatorio_de_outra_especialidade_continua_aberto_aos_profissionais(self):
-        self.assertIn("ABERTO-FONO-222", self.html(self.logar("psi"), "/paciente/1"))
-        self.assertIn("ABERTO-FONO-222", self.html(self.logar("neuro"), "/paciente/1"))
-        self.assertIn("ABERTO-FONO-222", self.html(self.admin, "/paciente/1"))
+        self.assertIn("ABERTO-FONO-222", self.html(self.logar("psi"), "/paciente/1?aba=evolucoes"))
+        self.assertIn("ABERTO-FONO-222", self.html(self.logar("neuro"), "/paciente/1?aba=evolucoes"))
+        self.assertIn("ABERTO-FONO-222", self.html(self.admin, "/paciente/1?aba=evolucoes"))
 
     def test_conteudo_restrito_nem_chega_a_pagina(self):
-        html = self.html(self.logar("fono"), "/paciente/1")
+        html = self.html(self.logar("fono"), "/paciente/1?aba=evolucoes")
         self.assertNotIn("SEGREDO", html)
         self.assertNotIn("Psi Teste", html)  # nem o nome do autor
 
     def test_administrador_libera_outra_especialidade(self):
         self.regra(self.admin, "Psicólogo", leitores=("Neuropsicólogo",))
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("neuro"), "/paciente/1"))
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("neuro"), "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
 
     def test_administrador_pode_incluir_a_si_mesmo_como_leitor(self):
         self.regra(self.admin, "Psicólogo", admin_le=True)
-        self.assertIn("SEGREDO-PSI-111", self.html(self.admin, "/paciente/1"))
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.admin, "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
 
     def test_administrador_remove_a_trava(self):
         self.regra(self.admin, "Psicólogo", restrito=False)
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1"))
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("recep"), "/paciente/1"))  # recepção nunca
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("recep"), "/paciente/1?aba=evolucoes"))  # recepção nunca
 
     def test_administrador_liga_a_trava_para_outra_especialidade(self):
         self.regra(self.admin, "Fonoaudiólogo")
-        self.assertNotIn("ABERTO-FONO-222", self.html(self.logar("psi"), "/paciente/1"))
-        self.assertIn("ABERTO-FONO-222", self.html(self.logar("fono"), "/paciente/1"))
+        self.assertNotIn("ABERTO-FONO-222", self.html(self.logar("psi"), "/paciente/1?aba=evolucoes"))
+        self.assertIn("ABERTO-FONO-222", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
 
     def test_trava_segue_o_relatorio_quando_profissional_muda_de_especialidade(self):
         with self.app.app_context():
@@ -416,16 +428,16 @@ class TesteTravaDeRelatorios(BaseTeste):
             "especialidade": str(self.esp["Fonoaudiólogo"])}, cliente=self.admin)
         self.assertEqual(r.status_code, 302)
         # o relatório antigo continua restrito à Psicologia para quem não é psicólogo...
-        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1"))
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi2"), "/paciente/1"))
+        self.assertNotIn("SEGREDO-PSI-111", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi2"), "/paciente/1?aba=evolucoes"))
         # ...mas o próprio autor continua lendo o que escreveu
-        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi"), "/paciente/1"))
+        self.assertIn("SEGREDO-PSI-111", self.html(self.logar("psi"), "/paciente/1?aba=evolucoes"))
 
     def test_relatorio_antigo_sem_autor_fica_aberto_aos_profissionais_e_fechado_a_recepcao(self):
         with self.app.app_context():
             db.criar_relatorio(1, None, date.today().isoformat(), "ABA", "LEGADO-333", "Com ajuda total", "")
-        self.assertIn("LEGADO-333", self.html(self.logar("fono"), "/paciente/1"))
-        self.assertNotIn("LEGADO-333", self.html(self.logar("recep"), "/paciente/1"))
+        self.assertIn("LEGADO-333", self.html(self.logar("fono"), "/paciente/1?aba=evolucoes"))
+        self.assertNotIn("LEGADO-333", self.html(self.logar("recep"), "/paciente/1?aba=evolucoes"))
 
     def test_regra_padrao_criada_na_migracao(self):
         with self.app.app_context():
@@ -561,8 +573,10 @@ class TesteEspecialidades(BaseTeste):
     def test_especialidade_desativada_some_da_criacao_de_usuario(self):
         self.post("/admin/especialidades/%d" % self.esp["Aplicador ABA"], {}, cliente=self.admin)  # sem "ativa"
         html = self.html(self.admin, "/admin/usuarios")
-        form = html.split("Novo usuário")[1]
-        self.assertNotIn("Aplicador ABA", form)
+        import re
+        select = re.search(r'<select id="es".*?</select>', html, re.S).group(0)
+        self.assertIn("Fonoaudiólogo", select)       # o trecho certo foi encontrado
+        self.assertNotIn("Aplicador ABA", select)
         r = self.post("/admin/usuarios/novo", {"login": "aba1", "nome": "ABA", "perfil": "profissional",
                                                 "especialidade": str(self.esp["Aplicador ABA"]), "senha": "senha-bem-longa"}, cliente=self.admin)
         self.assertIn("msg=invalido", r.headers["Location"])
@@ -581,31 +595,29 @@ class TestePacientes(BaseTeste):
         self.c = self.logar("recep")
 
     def test_cadastrar_paciente(self):
-        self.post("/novo", {"nome": "Maria Fictícia", "idade": "8", "servico": "Avaliação"})
-        self.assertIn("Maria Fictícia", self.c.get("/").get_data(as_text=True))
+        self.post("/novo", cadastro("Maria Fictícia", servico="Avaliação"))
+        self.assertIn("Maria Fictícia", self.c.get("/pacientes").get_data(as_text=True))
         self.assertEqual(self.contar("pacientes"), 2)
 
     def test_nome_vazio_ou_servico_invalido_nao_cadastra(self):
-        self.post("/novo", {"nome": "   ", "idade": "8", "servico": "ABA"})
-        self.post("/novo", {"nome": "X", "idade": "8", "servico": "Inventado"})
+        self.post("/novo", cadastro("   "))
+        self.post("/novo", cadastro("Xavier", servico="Inventado"))
         self.assertEqual(self.contar("pacientes"), 1)
 
-    def test_idade_invalida_vira_limite(self):
-        self.post("/novo", {"nome": "Idade Ruim", "idade": "abc", "servico": "ABA"})
-        self.post("/novo", {"nome": "Idade Alta", "idade": "999", "servico": "ABA"})
-        with self.app.app_context():
-            idades = {p["nome"]: p["idade"] for p in db.listar_pacientes()}
-        self.assertEqual(idades["Idade Ruim"], 0)
-        self.assertEqual(idades["Idade Alta"], 120)
+    def test_data_de_nascimento_invalida_nao_cadastra(self):
+        futuro = (date.today() + timedelta(days=5)).isoformat()
+        for ruim in ("abc", "", "1800-01-01", futuro, "2020-02-30"):
+            self.post("/novo", cadastro("Data Ruim", data_nascimento=ruim))
+        self.assertEqual(self.contar("pacientes"), 1)
 
     def test_post_sem_csrf_e_recusado(self):
-        r = self.c.post("/novo", data={"nome": "Sem Token", "idade": "5", "servico": "ABA"})
+        r = self.c.post("/novo", data=cadastro("Sem Token"))
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.contar("pacientes"), 1)
 
     def test_nome_com_html_e_escapado(self):
-        self.post("/novo", {"nome": "<script>alert(1)</script>", "idade": "5", "servico": "ABA"})
-        html = self.c.get("/").get_data(as_text=True)
+        self.post("/novo", cadastro("<script>alert(1)</script>"))
+        html = self.c.get("/pacientes").get_data(as_text=True)
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
 
@@ -626,7 +638,7 @@ class TesteAgenda(BaseTeste):
     def test_agendar_com_sucesso(self):
         r = self.agendar()
         self.assertIn("msg=ok", r.headers["Location"])
-        self.assertIn("Paciente Teste", self.c.get("/agenda").get_data(as_text=True))
+        self.assertIn("Paciente Teste", self.c.get("/agenda?vista=lista").get_data(as_text=True))
 
     def test_conflito_mesmo_paciente_dia_e_hora(self):
         self.agendar()
@@ -649,9 +661,8 @@ class TesteAgenda(BaseTeste):
     def test_agendar_com_profissional_mostra_nome_e_especialidade(self):
         r = self.agendar(prof=str(self.uid("fono")))
         self.assertIn("msg=ok", r.headers["Location"])
-        html = self.c.get("/agenda").get_data(as_text=True)
-        self.assertIn("Fono Teste", html)
-        self.assertIn("Fonoaudiólogo", html)
+        html = self.c.get("/agenda?vista=lista").get_data(as_text=True)
+        self.assertIn("com Fono Teste (Fonoaudiólogo)", html)
 
     def test_conflito_do_profissional_com_outro_paciente(self):
         with self.app.app_context():
@@ -699,7 +710,7 @@ class TesteRelatorios(BaseTeste):
     def test_salvar_relatorio_aparece_na_ficha_com_autor(self):
         r = self.relatorio(self.c)
         self.assertEqual(r.status_code, 302)
-        html = self.c.get("/paciente/1").get_data(as_text=True)
+        html = self.c.get("/paciente/1?aba=evolucoes").get_data(as_text=True)
         self.assertIn("Pedidos com apoio visual", html)
         self.assertIn("Fono Teste", html)
         with self.app.app_context():
@@ -743,11 +754,11 @@ class TesteRelatorios(BaseTeste):
 class TestePersistenciaEMigracao(BaseTeste):
     def test_dados_continuam_depois_de_fechar_e_reabrir(self):
         c = self.logar("recep")
-        self.post("/novo", {"nome": "Persistente", "idade": "6", "servico": "ABA"}, cliente=c)
+        self.post("/novo", cadastro("Persistente"), cliente=c)
         app2 = create_app(pasta_dados=self.pasta)  # "reabrir o programa"
         c2 = app2.test_client()
         self.post("/login", {"u": "recep", "s": SENHA}, cliente=c2)
-        self.assertIn("Persistente", c2.get("/").get_data(as_text=True))
+        self.assertIn("Persistente", c2.get("/pacientes").get_data(as_text=True))
 
     def test_chave_da_sessao_e_mantida_entre_aberturas(self):
         chave1 = self.app.config["SECRET_KEY"]
@@ -778,7 +789,7 @@ class TestePersistenciaEMigracao(BaseTeste):
         self.assertIn("demonstração", app.test_client().get("/login").get_data(as_text=True))
         c = app.test_client()
         self.post("/login", {"u": "fono", "s": "luz2026-demo"}, cliente=c)
-        html = c.get("/paciente/1").get_data(as_text=True)
+        html = c.get("/paciente/1?aba=evolucoes").get_data(as_text=True)
         self.assertNotIn("Psicologia – restrito", html)
         self.assertIn("Fonoaudiologia", html)
 
@@ -812,11 +823,11 @@ class TesteMigracaoV1(unittest.TestCase):
 
     def test_migracao_preserva_dados_e_cria_copia(self):
         app = create_app(pasta_dados=self.pasta)
-        self.assertEqual(self.consultar("PRAGMA user_version")[0][0], 2)
+        self.assertEqual(self.consultar("PRAGMA user_version")[0][0], db.VERSAO_ESQUEMA)
         self.assertEqual(self.consultar("SELECT nome, idade FROM pacientes"), [("Paciente Antigo", 8)])
         self.assertEqual(self.consultar("SELECT objetivos FROM relatorios"), [("RELATORIO-ANTIGO",)])
         self.assertEqual(self.consultar("SELECT hora, profissional_id FROM agendamentos"), [("09:00", None)])
-        copias = list((Path(self.pasta) / "backups").glob("antes-da-migracao-v1-para-v2-*.db"))
+        copias = list((Path(self.pasta) / "backups").glob("antes-da-migracao-v1-para-v%d-*.db" % db.VERSAO_ESQUEMA))
         self.assertEqual(len(copias), 1)
         self.assertEqual(self.consultar("PRAGMA user_version", copias[0])[0][0], 1)
         self.assertEqual(self.consultar("SELECT nome FROM pacientes", copias[0]), [("Paciente Antigo",)])
@@ -845,7 +856,7 @@ class TesteMigracaoV1(unittest.TestCase):
             with c.session_transaction() as s:
                 s["csrf"] = "t"
             c.post("/login", data={"csrf": "t", "u": login, "s": SENHA})
-            self.assertEqual("RELATORIO-ANTIGO" in c.get("/paciente/1").get_data(as_text=True), deve_ver, login)
+            self.assertEqual("RELATORIO-ANTIGO" in c.get("/paciente/1?aba=evolucoes").get_data(as_text=True), deve_ver, login)
 
     def test_reabrir_depois_de_migrar_nao_repete_a_copia(self):
         create_app(pasta_dados=self.pasta)

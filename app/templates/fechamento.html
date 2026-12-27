@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Fechamento{% endblock %}
+{% macro oculto(pid=None) %}<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="mes" value="{{ mes }}">{% if pid %}<input type="hidden" name="pid" value="{{ pid }}">{% endif %}{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <div><div class="agenda-titulo"><h1>{{ nome_mes }} {{ ano }}</h1>
+    <a class="seta" href="{{ url_for('fechamento.tela', mes=mes_anterior) }}" aria-label="Mês anterior">{{ icone('recolher') }}</a>
+    {% if mes_proximo %}<a class="seta" href="{{ url_for('fechamento.tela', mes=mes_proximo) }}" aria-label="Próximo mês">{{ icone('dir') }}</a>{% endif %}</div>
+    <p class="sub">As contas saem das sessões marcadas como realizadas na agenda.</p></div>
+  {% if eh_admin %}<div class="acoes-pagina"><button type="button" class="botao secundario" data-abrir-dialogo="dlg-pix">{{ icone('chave') }} {{ 'Chave Pix' if pix else 'Cadastrar chave Pix' }}</button></div>{% endif %}
+</div>
+{{ alerta(msg, msg_ok) }}
+
+<section class="indicadores" aria-label="Resumo do mês">
+  <div class="indicador"><span class="valor">{{ resumo.realizadas }}</span><span class="rotulo-ind">Sessões realizadas</span></div>
+  <div class="indicador"><span class="valor">{{ resumo.faltas }}</span><span class="rotulo-ind">Faltas</span></div>
+  <div class="indicador"><span class="valor">{{ resumo.total | real }}</span><span class="rotulo-ind">Total do mês</span></div>
+  <div class="indicador destaque-ind"><span class="valor">{{ resumo.falta_receber | real }}</span><span class="rotulo-ind">Falta receber (já fechado)</span></div>
+</section>
+
+{% if pode_gerir and resumo.n_a_fechar %}
+<form class="faixa-destaque" method="post" action="{{ url_for('fechamento.fechar') }}">{{ oculto() }}
+  <div class="faixa-texto"><h2>{{ nome_mes }} {{ 'até agora' if mes_atual else 'está pronto para fechar' }}</h2>
+    <p>{{ resumo.n_a_fechar }} conta{{ '' if resumo.n_a_fechar == 1 else 's' }}, {{ resumo.a_fechar | real }}. Cada sessão vira uma cobrança.</p></div>
+  <div class="faixa-opcoes"><label for="venc">Vence em <input id="venc" type="date" name="vencimento" value="{{ vencimento }}" required></label>
+    <label class="chk"><input type="checkbox" name="faltas" value="1"> Cobrar as faltas também</label></div>
+  <button class="botao escuro" data-confirmar="Fechar as contas de {{ nome_mes | lower }}? Se a caixa de faltas estiver marcada, elas entram na conta. Depois, uma cobrança só pode ser cancelada, não alterada." data-confirmar-titulo="Fechar {{ nome_mes | lower }}" data-confirmar-botao="Fechar contas">Fechar {{ nome_mes | lower }}</button>
+</form>
+{% endif %}
+{% if resumo.sem_valor and pode_gerir %}
+<div class="alerta aviso" role="status">{{ icone('moeda') }}<div><strong>{{ resumo.sem_valor }} paciente{{ '' if resumo.sem_valor == 1 else 's' }} sem valor de sessão.</strong> Informe o valor na linha para a conta ser calculada.</div></div>
+{% endif %}
+
+<section class="cartao">
+{% if contas %}
+  <ul class="lista-contas">
+  {% for c in contas %}
+    <li class="conta-mes">
+      <span class="iniciais" aria-hidden="true">{{ c.nome[:1] }}{{ c.nome.split(' ')[-1][:1] if ' ' in c.nome }}</span>
+      <div class="conta-quem"><a class="nome-paciente" href="{{ url_for('principal.ficha', pid=c.pid) }}"><strong>{{ c.nome }}</strong></a>
+        <span class="nota">{{ c.realizadas }} {{ 'sessão' if c.realizadas == 1 else 'sessões' }}{% if c.faltas %} e {{ c.faltas }} falta{{ '' if c.faltas == 1 else 's' }}{% endif %}{% if c.valor_sessao %} · {{ c.valor_sessao | real }} cada{% endif %}</span></div>
+      <div class="dias-mes">{% for d in c.dias %}<span class="dia-mes{{ ' falta' if d.falta }}" title="{{ 'Falta' if d.falta else 'Realizada' }}{{ ', cobrada' if d.cobrada }}">{{ d.dia }}{% if d.falta %}<span class="so-leitor"> (falta)</span>{% endif %}</span>{% endfor %}</div>
+      <strong class="conta-total">{{ (c.total | real) if c.total else '—' }}</strong>
+      <div class="conta-acoes">
+      {% if c.situacao == 'recebido' %}<span class="chip cob-paga">Recebido</span>
+      {% elif c.situacao == 'convenio' %}<span class="chip">Convênio</span>
+      {% elif c.situacao == 'nada' %}<span class="nota">Nada a cobrar</span>
+      {% elif not pode_gerir %}<span class="chip {{ 'cob-aberta' if c.saldo else '' }}">{{ 'A receber' if c.situacao == 'a_receber' else 'A fechar' }}</span>
+      {% else %}
+        {% if c.mensagem %}<button type="button" class="botao pequeno zap" data-abrir-dialogo="dlg-cobrar-{{ c.pid }}">{{ icone('conversa') }} Cobrar</button>
+        <button type="button" class="botao pequeno secundario" data-abrir-dialogo="dlg-receber-{{ c.pid }}">Recebi</button>{% endif %}
+        {% if c.situacao == 'a_fechar' %}<span class="chip cob-parcial">A fechar{% if c.cobrado %}: {{ c.n_a_fechar }} nova{{ '' if c.n_a_fechar == 1 else 's' }}{% endif %}</span>{% endif %}
+      {% endif %}
+      {% if pode_gerir and c.ativo and not c.convenio %}<button type="button" class="botao pequeno {{ 'escuro' if c.situacao == 'sem_valor' else 'discreto' }}" data-abrir-dialogo="dlg-valor-{{ c.pid }}">{{ 'Informar valor' if not c.valor_sessao else 'Mudar valor' }}</button>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+{% else %}<p class="vazio">Nenhuma sessão realizada neste mês.</p>{% endif %}
+</section>
+<p class="nota">Recebeu só uma parte, precisa cancelar ou imprimir recibo? Use o menu <a href="{{ url_for('financeiro.lista') }}">Cobranças</a>. Convênio não entra no fechamento automático.</p>
+{% endblock %}
+
+{% block dialogos %}
+{% if pode_gerir %}{% for c in contas %}
+{% if c.mensagem %}
+<dialog id="dlg-cobrar-{{ c.pid }}" class="dialogo" aria-labelledby="t-cobrar-{{ c.pid }}">
+  <div class="dialogo-topo"><h2 id="t-cobrar-{{ c.pid }}">Mensagem de cobrança</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo"><p class="nota">Para {{ c.contato }}{% if c.telefone %}{% else %} (sem telefone no cadastro: o WhatsApp vai pedir o contato){% endif %}</p>
+    <label class="so-leitor" for="msg-{{ c.pid }}">Mensagem</label><textarea id="msg-{{ c.pid }}" rows="5" data-texto-whatsapp="zap-{{ c.pid }}">{{ c.mensagem }}</textarea>
+    {% if not pix %}<p class="nota">Dica: cadastre a chave Pix{{ '' if eh_admin else ' (com o administrador)' }} para ela ir junto na mensagem.</p>{% endif %}</div>
+  <div class="dialogo-rodape"><a id="zap-{{ c.pid }}" class="botao zap" href="{{ c.whatsapp }}" target="_blank" rel="noopener noreferrer">{{ icone('conversa') }} Abrir no WhatsApp</a>
+    <button type="button" class="botao secundario" data-copiar-texto="msg-{{ c.pid }}">Copiar</button></div>
+</dialog>
+<dialog id="dlg-receber-{{ c.pid }}" class="dialogo estreito" aria-labelledby="t-receber-{{ c.pid }}">
+  <form method="post" action="{{ url_for('fechamento.receber') }}">{{ oculto(c.pid) }}<input type="hidden" name="esperado" value="{{ c.saldo }}">
+  <div class="dialogo-topo"><h2 id="t-receber-{{ c.pid }}">Recebi {{ c.saldo | real }}</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo"><p class="nota nome-paciente">{{ c.nome }}</p><div class="linha-campos">
+    <div class="campo"><label for="fo-{{ c.pid }}">Forma</label><select id="fo-{{ c.pid }}" name="forma">{% for k, v in formas.items() %}<option value="{{ k }}"{{ ' selected' if k == 'pix' }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="da-{{ c.pid }}">Data</label><input id="da-{{ c.pid }}" type="date" name="data" value="{{ hoje }}" max="{{ hoje }}" required></div></div></div>
+  <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Voltar</button><button class="botao">Dar baixa</button></div></form>
+</dialog>
+{% endif %}
+{% if c.ativo and not c.convenio %}
+<dialog id="dlg-valor-{{ c.pid }}" class="dialogo estreito" aria-labelledby="t-valor-{{ c.pid }}">
+  <form method="post" action="{{ url_for('fechamento.valor') }}">{{ oculto(c.pid) }}
+  <div class="dialogo-topo"><h2 id="t-valor-{{ c.pid }}">Valor da sessão</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo"><p class="nota nome-paciente">{{ c.nome }}</p>
+    <div class="campo"><label for="va-{{ c.pid }}">Valor (R$)</label><input id="va-{{ c.pid }}" name="valor" inputmode="decimal" maxlength="14" placeholder="180,00" value="{{ (c.valor_sessao | valor_campo) if c.valor_sessao else '' }}" required><small>O que já foi fechado não muda.</small></div></div>
+  <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Voltar</button><button class="botao">Guardar</button></div></form>
+</dialog>
+{% endif %}
+{% endfor %}{% endif %}
+{% if eh_admin %}
+<dialog id="dlg-pix" class="dialogo estreito" aria-labelledby="t-pix">
+  <form method="post" action="{{ url_for('fechamento.pix') }}">{{ oculto() }}
+  <div class="dialogo-topo"><h2 id="t-pix">Chave Pix da clínica</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo"><div class="campo"><label for="pix">Chave</label><input id="pix" name="pix" maxlength="{{ limite_pix }}" value="{{ pix }}" autocomplete="off"><small>Vai escrita nas mensagens de cobrança. Confira com atenção: é para ela que as famílias vão pagar.</small></div></div>
+  <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Voltar</button><button class="botao">Guardar</button></div></form>
+</dialog>
+{% endif %}
+{% endblock %}

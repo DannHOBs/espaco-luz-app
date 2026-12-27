@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Imprimir termos{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id) }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>Imprimir termos</span></nav>
+<div class="cabecalho-pagina"><h1>Imprimir termos</h1></div>
+{% if sem_escolha %}{{ alerta("Marque pelo menos um termo para imprimir.") }}{% endif %}
+<section class="cartao formulario">
+  <form method="get" action="{{ url_for('principal.termos_imprimir', pid=p.id) }}">
+    <p class="paciente-destaque">Paciente: <strong class="nome-paciente">{{ p.nome }}</strong></p>
+    <fieldset class="lista-termos"><legend>Quais termos o responsável vai assinar?</legend>
+      {% for chave, nome, versao in termos %}
+      <label class="chk"><input type="checkbox" name="m" value="{{ chave }}"> {{ nome }} <small class="nota">versão {{ versao }}</small></label>
+      {% endfor %}
+    </fieldset>
+    <p class="nota">Todos saem numa única impressão, cada termo começando numa folha nova, já com os dados do cadastro.
+      Se faltar algum dado, a próxima tela avisa antes de imprimir.</p>
+    {% if termos | length == 1 %}<p class="nota">Por enquanto só existe o termo de consentimento.
+      {% if eh_admin %}<a href="{{ url_for('admin.termos') }}">Cadastrar outros termos</a>{% else %}Peça ao administrador para cadastrar os outros (responsabilidades, uso de imagem, avaliação...).{% endif %}</p>{% endif %}
+    <div class="acoes-form"><a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id) }}">Voltar para a ficha</a>
+      <button class="botao">{{ icone('documento') }} Ver e imprimir</button></div>
+  </form>
+</section>
+{% endblock %}

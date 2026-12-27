@@ -1,4 +1,20 @@
-flask>=3.0
-waitress>=3.0
-pywebview>=5.0
-cryptography>=42
+# Versões FIXAS: cada instalação e cada instalador usam exatamente as mesmas bibliotecas.
+# Para atualizar uma delas: mude o número aqui, rode testar.bat e gere o instalador de novo.
+# As quatro primeiras são as que o programa usa; as outras vêm junto com elas.
+flask==3.1.3
+waitress==3.0.2
+pywebview==6.2.1
+cryptography==50.0.2
+werkzeug==3.1.9
+jinja2==3.1.6
+markupsafe==3.0.4
+itsdangerous==2.2.0
+click==8.5.0
+blinker==1.9.0
+bottle==0.13.4
+proxy_tools==0.1.0
+typing_extensions==4.16.0
+cffi==2.1.1
+pycparser==3.12
+pythonnet==3.2.1; sys_platform == "win32"
+clr_loader==0.3.1; sys_platform == "win32"

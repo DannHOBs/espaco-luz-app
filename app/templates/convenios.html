@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Convênios{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><h1>Convênios</h1>
+  <button class="botao" type="button" data-abrir-dialogo="dlg-convenio">{{ icone('mais') }} Novo convênio</button></div>
+{{ alerta(msg, msg_ok) }}
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Cadastre aqui os convênios credenciados. Eles aparecem na lista do cadastro do paciente. Um convênio desativado não aparece para novos cadastros, mas continua nos pacientes que já o têm.</div></div>
+<section class="cartao">
+  <div class="rolagem">
+  <table class="tabela">
+    <thead><tr><th scope="col">Convênio</th><th scope="col">Pacientes</th><th scope="col">Situação</th><th scope="col"><span class="so-leitor">Salvar</span></th></tr></thead>
+    <tbody>
+    {% for c in convenios %}
+    <tr>
+      <td colspan="4">
+        <form class="linha-form" method="post" action="{{ url_for('admin.convenio_salvar', cid=c.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="so-leitor" for="cn{{ c.id }}">Nome do convênio</label>
+          <input id="cn{{ c.id }}" name="nome" value="{{ c.nome }}" maxlength="60" required>
+          <span class="nota">{{ c.pacientes }} paciente{{ '' if c.pacientes == 1 else 's' }}</span>
+          <label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if c.ativo }}> Ativo</label>
+          <button class="botao pequeno secundario">Salvar</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="vazio">Nenhum convênio cadastrado ainda. Use o botão "Novo convênio".</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}
+{% block dialogos %}
+<dialog id="dlg-convenio" class="dialogo estreito" aria-labelledby="dlg-convenio-titulo">
+  <form method="post" action="{{ url_for('admin.convenio_novo') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="dialogo-topo"><h2 id="dlg-convenio-titulo">Novo convênio</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo"><div class="campo"><label for="nc">Nome do convênio</label><input id="nc" name="nome" maxlength="60" required></div></div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Adicionar</button></div>
+  </form>
+</dialog>
+{% endblock %}

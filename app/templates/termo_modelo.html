@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}{{ titulo_tela }}{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('admin.termos') }}">Termos</a> <span aria-hidden="true">/</span> <span>{{ titulo_tela }}</span></nav>
+<div class="cabecalho-pagina"><h1>{{ titulo_tela }}</h1>{% if m %}<p class="sub">Versão atual: {{ m.versao }}</p>{% endif %}</div>
+{{ alerta(erro) }}
+{{ alerta(msg, msg_ok) }}
+<section class="cartao formulario">
+  <h2>Importar de um documento do Word</h2>
+  <p class="nota">Envie o termo que você já tem em .docx (até {{ limite_mb }} MB). O texto vem para o campo abaixo para você
+    conferir: o arquivo não fica guardado e nada muda até você clicar em <strong>Salvar</strong>. Negrito, tabelas e imagens do
+    Word não são trazidos.</p>
+  <form class="linha-form" method="post" action="{{ url_for('admin.termos_importar') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if m %}<input type="hidden" name="mid" value="{{ m.id }}">{% endif %}
+    <label class="so-leitor" for="arq">Arquivo do Word (.docx)</label>
+    <input id="arq" name="arquivo" type="file" accept=".docx" required>
+    <button class="botao secundario">Importar texto</button>
+  </form>
+</section>
+<div class="editor-termo">
+  <section class="cartao formulario">
+    <h2>Texto do termo</h2>
+    <form method="post" action="{{ url_for('admin.termo_modelo_salvar', mid=m.id) if m else url_for('admin.termo_modelo_criar') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="campo"><label for="nome">Nome do termo</label>
+        <input id="nome" name="nome" type="text" value="{{ f.nome }}" minlength="3" maxlength="{{ limite_nome }}" required>
+        <p class="nota">Exemplo: Termo de uso de imagem. É o nome que a recepção vê na hora de escolher.</p></div>
+      <div class="campo"><label for="texto">Texto</label>
+        <textarea id="texto" name="texto" rows="24" maxlength="{{ limite }}" required>{{ f.texto }}</textarea>
+        <small>Separe os parágrafos com uma linha em branco; o primeiro parágrafo é o título. Até {{ limite }} caracteres.</small></div>
+      {% if m %}<label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if f.ativo }}> Ativo (aparece para imprimir)</label>
+      {% else %}<input type="hidden" name="ativo" value="1">{% endif %}
+      <div class="acoes-form"><a class="botao secundario" href="{{ url_for('admin.termos') }}">Voltar</a><button class="botao">Salvar</button></div>
+    </form>
+  </section>
+  <aside class="cartao marcadores-termo" aria-label="Marcações">
+    <h2>Dados do cadastro</h2>
+    <p class="nota">Clique para colocar no texto, onde está o cursor. Na impressão a marcação vira o dado do paciente; sem o
+      dado no cadastro, sai uma linha em branco.</p>
+    <ul>{% for marca, desc in marcadores %}
+      <li><button type="button" class="botao pequeno secundario" data-inserir-marcador="{{ marca }}" data-campo="texto">{{ marca }}</button>
+        <span class="nota">{{ desc }}</span></li>{% endfor %}</ul>
+  </aside>
+</div>
+{% if versoes %}
+<section class="cartao">
+  <h2>Versões</h2>
+  <div class="rolagem">
+  <table class="tabela">
+    <thead><tr><th scope="col">Versão</th><th scope="col">Quando</th><th scope="col">Por</th></tr></thead>
+    <tbody>{% for v in versoes %}<tr><td>{{ v.versao }}</td><td>{{ v.criado_em[:10] | br }} {{ v.criado_em[11:16] }}</td><td>{{ v.criado_por }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

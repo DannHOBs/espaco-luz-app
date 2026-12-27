@@ -1,10 +1,57 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titulo %}Acessos{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Registro de acessos</h1>
-<p class="nota">Últimos 200 eventos. O registro não guarda conteúdo clínico nem senhas.</p>
-{% for a in acessos %}
-<div class="card"><div class="row"><b>{{ a.evento }}</b><span class="nota">{{ a.quando }}</span></div>
-<p class="nota">{{ a.usuario or '—' }}{% if a.detalhe %} · {{ a.detalhe }}{% endif %}</p></div>
-{% else %}<p>Nenhum evento registrado.</p>{% endfor %}
+<div class="cabecalho-pagina"><div><h1>Registro de acessos</h1>
+  <p class="sub">Auditoria: quem fez o quê e quando. O registro não guarda conteúdo clínico nem senhas, e o sistema não permite alterar nem apagar eventos.</p></div></div>
+
+{% if integridade.ok %}
+<div class="alerta ok" role="status">{{ icone('escudo') }}<div><strong>Registro íntegro.</strong>
+  {{ integridade.protegidos }} evento{{ '' if integridade.protegidos == 1 else 's' }} protegido{{ '' if integridade.protegidos == 1 else 's' }} conferido{{ '' if integridade.protegidos == 1 else 's' }}
+  {%- if integridade.sem_selo %} (mais {{ integridade.sem_selo }} de antes da proteção, que não podem ser conferidos){% endif %}.</div></div>
+{% else %}
+<div class="alerta erro" role="alert">{{ icone('alerta') }}<div><strong>Atenção: o registro de acessos foi alterado fora do programa.</strong>
+  A sequência de selos quebra no evento nº {{ integridade.falha_em }}: {{ integridade.motivo }}.
+  Os {{ integridade.protegidos }} eventos anteriores a ele estão íntegros. Guarde uma cópia do banco e investigue quem teve acesso ao computador.</div></div>
+{% endif %}
+
+<form method="get" class="cartao filtros-acessos" action="{{ url_for('admin.acessos') }}">
+  <div class="campo"><label for="f-grupo">Tipo de evento</label>
+    <select id="f-grupo" name="grupo"><option value="">Todos</option>
+      <option value="sensiveis"{{ ' selected' if f.grupo == 'sensiveis' }}>Só os que pedem atenção</option>
+      {% for chave, nome in categorias.items() %}<option value="{{ chave }}"{{ ' selected' if f.grupo == chave }}>{{ nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-usuario">Usuário</label>
+    <select id="f-usuario" name="usuario"><option value="">Todos</option>
+      {% for nome in usuarios_registro %}<option value="{{ nome }}"{{ ' selected' if f.usuario == nome }}>{{ nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-paciente">Paciente (nº da ficha)</label>
+    <input id="f-paciente" name="paciente" inputmode="numeric" maxlength="9" value="{{ f.paciente }}"></div>
+  <div class="campo"><label for="f-de">De</label><input id="f-de" name="de" type="date" value="{{ f.de or '' }}"></div>
+  <div class="campo"><label for="f-ate">Até</label><input id="f-ate" name="ate" type="date" value="{{ f.ate or '' }}"></div>
+  <div class="acoes-form"><button class="botao">Filtrar</button>
+    {% if filtrado %}<a class="botao secundario" href="{{ url_for('admin.acessos') }}">Limpar</a>{% endif %}</div>
+</form>
+
+{% if paciente %}<p class="nota">Histórico de acessos da ficha de <a href="{{ url_for('principal.ficha', pid=paciente.id) }}"><strong>{{ paciente.nome }}</strong></a> (nº {{ paciente.id }}).</p>{% endif %}
+
+<section class="cartao">
+{% if acessos %}
+<p class="nota">{{ total }} evento{{ '' if total == 1 else 's' }}{{ ' com estes filtros' if filtrado }}. Página {{ pagina }} de {{ paginas }}, do mais recente para o mais antigo.</p>
+<div class="rolagem"><table class="tabela">
+  <thead><tr><th scope="col">Quando</th><th scope="col">Evento</th><th scope="col">Usuário</th><th scope="col">Detalhe</th></tr></thead>
+  <tbody>{% for a in acessos %}<tr>
+    <td>{{ a.quando }}</td>
+    <td><strong>{{ a.rotulo }}</strong>{% if a.sensivel %} <span class="chip restrito">Atenção</span>{% endif %}<br><span class="nota">{{ a.evento }}</span></td>
+    <td>{{ a.usuario or '—' }}</td>
+    <td>{{ a.detalhe or '' }}{% if a.paciente_id %} <a class="nota" href="{{ url_for('admin.acessos', paciente=a.paciente_id) }}">histórico deste paciente</a>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% if paginas > 1 %}
+<nav class="paginacao" aria-label="Páginas do registro">
+  {% if pagina > 1 %}<a class="botao pequeno secundario" href="{{ link(pagina - 1) }}">Mais recentes</a>{% endif %}
+  <span class="nota">Página {{ pagina }} de {{ paginas }}</span>
+  {% if pagina < paginas %}<a class="botao pequeno secundario" href="{{ link(pagina + 1) }}">Mais antigos</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p class="vazio">{{ 'Nenhum evento com estes filtros.' if filtrado else 'Nenhum evento registrado.' }}</p>{% endif %}
+</section>
 {% endblock %}

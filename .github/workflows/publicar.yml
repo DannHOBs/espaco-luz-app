@@ -1,0 +1,107 @@
+name: Publicar versão
+
+# Dispara quando você cria um rótulo (tag) começando com "v", por exemplo v0.7.0.
+# Também pode ser rodado à mão (aba Actions > Publicar versão > Run workflow): nesse caso só gera
+# e testa o instalador, SEM publicar nada.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write     # necessário só para anexar o instalador à página de versões (Releases)
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Conferir a versão
+        id: versao
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $v = python scripts/conferir_versao.py $env:GITHUB_REF_NAME }
+          else { $v = python scripts/conferir_versao.py }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "numero=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.9
+
+      - name: Procurar dados de pacientes, senhas e chaves
+        run: python scripts/verificar_segredos.py
+
+      - name: Testes automáticos
+        run: python -W error::DeprecationWarning -m unittest discover -s tests -t .
+
+      - name: Gerar o programa (EspacoLuz.exe)
+        run: pyinstaller --noconfirm --clean espacoluz.spec
+
+      - name: Autoteste do programa empacotado
+        shell: pwsh
+        run: |
+          $saida = Join-Path $env:RUNNER_TEMP "autoteste-exe"
+          $p = Start-Process -FilePath "dist\EspacoLuz\EspacoLuz.exe" -ArgumentList "--autoteste","--saida",$saida -Wait -PassThru
+          Get-Content (Join-Path $saida "autoteste.txt")
+          if ($p.ExitCode -ne 0) { throw "O autoteste do programa empacotado falhou." }
+
+      - name: Gerar o instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DVersao=${{ steps.versao.outputs.numero }}" installer\espacoluz.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o instalador." }
+
+      - name: Testar o instalador (instalar, atualizar, desinstalar) sem perder dados
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem "dist-instalador\EspacoLuz-Setup-*.exe").FullName
+          $destino = Join-Path $env:RUNNER_TEMP "EspacoLuz-instalado"
+          $dados = Join-Path $env:LOCALAPPDATA "EspacoLuz"
+          New-Item -ItemType Directory -Force $dados | Out-Null
+          Set-Content (Join-Path $dados "marca-de-teste.txt") "arquivo ficticio para provar que os dados sobrevivem"
+          $args1 = "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$destino"
+
+          Start-Process $setup -ArgumentList $args1 -Wait          # 1) instalar
+          if (-not (Test-Path "$destino\EspacoLuz.exe")) { throw "Instalação não criou o programa." }
+          Start-Process $setup -ArgumentList $args1 -Wait          # 2) instalar de novo por cima (atualização)
+          $saida = Join-Path $env:RUNNER_TEMP "autoteste-instalado"
+          $p = Start-Process "$destino\EspacoLuz.exe" -ArgumentList "--autoteste","--saida",$saida -Wait -PassThru
+          Get-Content (Join-Path $saida "autoteste.txt")
+          if ($p.ExitCode -ne 0) { throw "O autoteste do programa instalado falhou." }
+          if (-not (Test-Path (Join-Path $dados "marca-de-teste.txt"))) { throw "A atualização apagou os dados!" }
+
+          Start-Process "$destino\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait   # 3) desinstalar
+          if (Test-Path "$destino\EspacoLuz.exe") { throw "A desinstalação não removeu o programa." }
+          if (-not (Test-Path (Join-Path $dados "marca-de-teste.txt"))) { throw "A desinstalação apagou os dados!" }
+          Remove-Item (Join-Path $dados "marca-de-teste.txt")
+          Write-Host "Instalar, atualizar e desinstalar: os dados foram preservados."
+
+      - name: Calcular a impressão digital (SHA-256) do instalador
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "dist-instalador\EspacoLuz-Setup-*.exe"
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($setup.Name)" | Set-Content "dist-instalador\$($setup.Name).sha256" -Encoding ascii
+
+      - name: Guardar o instalador desta execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-windows
+          path: dist-instalador/*
+
+      - name: Publicar na página de versões (Releases)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist-instalador\*).FullName `
+            --title "Espaço Luz $env:GITHUB_REF_NAME" --generate-notes

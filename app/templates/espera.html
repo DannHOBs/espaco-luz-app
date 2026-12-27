@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Lista de espera{% endblock %}
+{% macro mudar(p, situacao, texto, classe, confirmar=None) %}<form method="post" action="{{ url_for('espera.situacao', eid=p.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="situacao" value="{{ situacao }}"><button class="botao pequeno {{ classe }}"{% if confirmar %} data-confirmar="{{ confirmar }}" data-confirmar-titulo="Tirar da lista" data-confirmar-botao="Tirar da lista"{% endif %}>{{ texto }}</button></form>{% endmacro %}
+{% macro cartao(p) %}
+<li class="cartao-espera"><strong class="nome-paciente">{{ p.nome }}</strong>
+  <dl>{% if p.melhor_horario %}<div><dt>Melhor horário</dt><dd>{{ p.melhor_horario }}</dd></div>{% endif %}
+    {% if p.servico %}<div><dt>Procura</dt><dd>{{ p.servico }}</dd></div>{% endif %}
+    {% if p.telefone %}<div><dt>Telefone</dt><dd>{{ p.telefone_fmt }}</dd></div>{% endif %}
+    {% if p.origem %}<div><dt>Veio por</dt><dd>{{ p.origem }}</dd></div>{% endif %}
+    <div><dt>Desde</dt><dd>{{ p.criado_em[:10] | br }}</dd></div></dl>
+  <div class="acoes-linha">{% if p.whatsapp %}<a class="botao pequeno zap" href="{{ p.whatsapp }}" target="_blank" rel="noopener noreferrer">{{ icone('conversa') }} Chamar</a>{% endif %}
+    {% if p.situacao == 'esperando' %}{{ mudar(p, 'chamado', 'Já chamei', 'secundario') }}{% else %}{{ mudar(p, 'esperando', 'Voltar para a espera', 'secundario') }}{% endif %}
+    {{ mudar(p, 'encerrado', 'Tirar', 'discreto', 'Tirar esta pessoa da lista de espera? Isso não cadastra nem apaga nenhum paciente.') }}</div></li>
+{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><div><h1>Lista de espera</h1><p class="sub">Quem procurou a clínica e ainda não tem horário.</p></div>
+  <div class="acoes-pagina"><a class="botao secundario" href="{{ url_for('principal.paciente_novo') }}">Cadastrar paciente</a>
+  <button type="button" class="botao" data-abrir-dialogo="dlg-espera">{{ icone('mais') }} Incluir na lista</button></div></div>
+{{ alerta(msg, msg_ok) }}
+<div class="quadro">
+  <section class="coluna-quadro" aria-labelledby="t-esp"><h2 id="t-esp">Esperando <span>{{ esperando | length }}</span></h2>
+    {% if esperando %}<ul>{% for p in esperando %}{{ cartao(p) }}{% endfor %}</ul>{% else %}<p class="vazio">Ninguém esperando.</p>{% endif %}</section>
+  <section class="coluna-quadro" aria-labelledby="t-cha"><h2 id="t-cha">Já chamei <span>{{ chamados | length }}</span></h2>
+    {% if chamados %}<ul>{% for p in chamados %}{{ cartao(p) }}{% endfor %}</ul>{% else %}<p class="vazio">Quem você já chamou aparece aqui.</p>{% endif %}</section>
+</div>
+{% endblock %}
+{% block dialogos %}
+<dialog id="dlg-espera" class="dialogo" aria-labelledby="t-espera">
+  <form method="post" action="{{ url_for('espera.nova') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="dialogo-topo"><h2 id="t-espera">Incluir na lista de espera</h2><button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo">
+    <div class="linha-campos"><div class="campo"><label for="e-nome">Nome</label><input id="e-nome" name="nome" maxlength="80" required autocomplete="off"></div>
+      <div class="campo"><label for="e-tel">Telefone com DDD</label><input id="e-tel" name="telefone" inputmode="tel" maxlength="20" placeholder="(12) 91234-5678" autocomplete="off"></div></div>
+    <div class="linha-campos"><div class="campo"><label for="e-hor">Melhor horário</label><input id="e-hor" name="horario" maxlength="80" placeholder="Terça à tarde"></div>
+      <div class="campo"><label for="e-ser">O que procura</label><select id="e-ser" name="servico"><option value="">Não sei ainda</option>{% for s in servicos %}<option>{{ s }}</option>{% endfor %}</select></div></div>
+    <div class="campo"><label for="e-ori">Veio por</label><input id="e-ori" name="origem" maxlength="60" placeholder="Instagram, indicação, site..."></div>
+    <p class="nota">Não anote diagnóstico nem informação de saúde aqui.</p></div>
+  <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Incluir</button></div></form>
+</dialog>
+{% endblock %}

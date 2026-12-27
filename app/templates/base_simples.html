@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titulo %}Entrar{% endblock %} · Espaço Luz</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body class="pagina-simples">
+<main class="entrada" id="principal">
+  <div class="cartao-entrada">
+    <div class="faixa-marca" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="marca-grande"><img class="logo-grande" src="{{ url_for('static', filename='logo.png') }}" alt="Logo do Espaço Luz: borboleta com um cérebro colorido e uma lâmpada acesa" width="150" height="150">
+      <h1>Espaço Luz</h1><p>Neuropsicologia infantil e adolescente</p></div>
+{% block conteudo %}{% endblock %}
+  </div>
+  {% if demo %}<p class="selo">Modo demonstração · dados fictícios</p>{% endif %}
+</main>
+</body>
+</html>

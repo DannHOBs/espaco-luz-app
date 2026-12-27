@@ -17,6 +17,31 @@ dados/
 dados-local/
 .env
 
+# DOCUMENTOS, PLANILHAS E FOTOS (laudos, termos assinados, listas de pacientes): NUNCA ENVIAR
+*.pdf
+*.doc
+*.docx
+*.odt
+*.rtf
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.csv
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.tif
+*.tiff
+*.heic
+*.webp
+*.msg
+*.eml
+# ...menos as imagens da própria tela do programa (logo e ícone)
+!app/static/*.png
+
 # Geração do executável (passo futuro)
 build/
 dist/

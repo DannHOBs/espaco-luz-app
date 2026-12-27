@@ -1,11 +1,13 @@
-{% extends "base.html" %}
+{% extends "base_simples.html" %}
+{% from "_macros.html" import alerta %}
 {% block conteudo %}
-<h1>Espaço Luz – Entrar</h1>
-<div class="card"><form method="post">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
-{% if sem_usuarios %}<p class="erro">Nenhum usuário cadastrado. Feche o programa e rode: python run.py --criar-admin</p>{% endif %}
-<label for="u">Usuário</label><input id="u" name="u" autocomplete="username" required>
-<label for="s">Senha</label><input id="s" name="s" type="password" autocomplete="current-password" required>
-<button>Entrar</button></form></div>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for categoria, texto in avisos %}{{ alerta(texto, categoria == 'ok') }}{% endfor %}
+  {{ alerta(erro) }}
+  <div class="campo"><label for="u">Usuário</label><input id="u" name="u" value="{{ lembrado or '' }}" autocomplete="username"{{ '' if lembrado else ' autofocus' }} required>
+    {% if lembrado %}<small><a href="{{ url_for('principal.login', trocar=1, next=request.args.get('next')) }}">Não é você? Trocar usuário</a></small>{% endif %}</div>
+  <div class="campo"><label for="s">Senha</label><input id="s" name="s" type="password" autocomplete="current-password"{{ ' autofocus' if lembrado }} required></div>
+  <button class="botao grande cheio">Entrar</button>
+</form>
 {% endblock %}

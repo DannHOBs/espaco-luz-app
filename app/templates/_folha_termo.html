@@ -1,0 +1,17 @@
+{# Uma folha de termo para imprimir. "continua": o texto pode passar para a página seguinte em vez de ser cortado. #}
+{% macro folha_termo(clinica, paragrafos, assinantes, paciente_nome, hoje, continua=False) %}
+<article class="folha-termo{{ ' continua' if continua }}">
+  <img class="marca-dagua" src="{{ url_for('static', filename='logo.png') }}" alt="" width="512" height="512">
+  <header class="cabecalho-termo"><strong>{{ clinica }}</strong></header>
+  {% for par in paragrafos %}{% if loop.first %}<h1>{{ par }}</h1>{% else %}<p>{{ par }}</p>{% endif %}{% endfor %}
+  <p class="local-data">Taubaté, ____ de ______________ de ________.</p>
+  <div class="assinaturas">
+    {% for a in assinantes %}
+    <div class="assinatura"><span class="linha-assinatura"></span>
+      <p>{{ a.nome or 'Nome do responsável' }}{% if a.parentesco %} ({{ a.parentesco }}){% endif %}<br>CPF: {{ a.cpf or '______________________' }}</p></div>
+    {% endfor %}
+    <div class="assinatura"><span class="linha-assinatura"></span><p>Pela clínica<br>{{ clinica }}</p></div>
+  </div>
+  <footer class="rodape-termo">Paciente: {{ paciente_nome }} · Emitido em {{ hoje.strftime('%d/%m/%Y') }} · Guarde uma via com o responsável.</footer>
+</article>
+{% endmacro %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% set editando = registro is not none %}
+{% block titulo %}{{ 'Editar registro' if editando else 'Novo registro de habilidade' }}{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id, aba='registros') }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>{{ 'Editar registro' if editando else 'Novo registro' }}</span></nav>
+<div class="cabecalho-pagina"><h1>{{ 'Editar registro de habilidade' if editando else 'Registro de treino de habilidade' }}</h1></div>
+{% if erros %}<div class="alerta erro" role="alert"><div><strong>Confira os campos:</strong><ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
+{% if not habilidades %}
+<section class="cartao"><p class="vazio">Nenhuma habilidade ativa cadastrada.
+  {% if pode_gerir_habilidades %}<a href="{{ url_for('registros.habilidades') }}">Cadastre as habilidades</a> primeiro.{% else %}Peça ao administrador para cadastrar as habilidades (menu Administração &gt; Habilidades).{% endif %}</p></section>
+{% else %}
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('registros.registro_editar', rid=registro.id) if editando else url_for('registros.registro_novo', pid=p.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="paciente-destaque">Paciente: <strong>{{ p.nome }}</strong>{% if p.idade is not none %} · {{ p.idade }} anos{% endif %}</p>
+    {% if editando %}
+    <p class="nota">Habilidade: <strong>{{ registro.habilidade_nome }}</strong> · {{ registro.tentativas }} tentativas por sessão (não mudam depois de criado, para o gráfico continuar comparável). Ao salvar, a versão de agora fica guardada no histórico.</p>
+    {% else %}
+    <div class="linha-campos">
+      <div class="campo"><label for="hab">Habilidade</label>
+        <select id="hab" name="habilidade_id" required>{% for h in habilidades %}<option value="{{ h.id }}"{{ ' selected' if h.id == f.habilidade_id }}>{{ h.nome }} · {{ criterios[h.criterio] }} · {{ h.tentativas }} tentativa{{ '' if h.tentativas == 1 else 's' }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="tent">Tentativas por sessão</label>
+        <select id="tent" name="tentativas"><option value="">As da habilidade</option>{% for n in range(1, tentativas_max + 1) %}<option value="{{ n }}"{{ ' selected' if f.tentativas | string == n | string }}>{{ n }} (acertos de 0 a {{ n }})</option>{% endfor %}</select>
+        <small>Não muda depois de criado.</small></div>
+    </div>
+    {% endif %}
+    <div class="campo"><label for="obj">Objetivo · A criança vai:</label>
+      <input id="obj" name="objetivo" value="{{ f.objetivo }}" maxlength="300" placeholder="Ex.: Apontar o SIM, para desenvolver a comunicação geral" required></div>
+    <div class="linha-campos tres">
+      <div class="campo"><label for="crit">Critério</label>
+        <select id="crit" name="criterio">{% if not editando %}<option value="">O da habilidade</option>{% endif %}{% for chave, nome in criterios.items() %}<option value="{{ chave }}"{{ ' selected' if chave == f.criterio }}>{{ nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="pct">Domínio: % de acerto</label>
+        <input id="pct" name="dominio_pct" type="number" min="1" max="100" value="{{ f.dominio_pct }}" required></div>
+      <div class="campo"><label for="ses">Em quantas sessões seguidas</label>
+        <input id="ses" name="dominio_sessoes" type="number" min="1" max="10" value="{{ f.dominio_sessoes }}" required></div>
+    </div>
+    <p class="nota">Padrão: 90% de acerto em 3 sessões consecutivas. O percentual é arredondado para cima (90% de 5 tentativas = 5 acertos).</p>
+    <fieldset class="passos">
+      <legend>Passos (opcionais)</legend>
+      {% for n in range(1, numero_de_passos + 1) %}
+      <div class="linha-passo">
+        <span class="numero-passo">Passo {{ n }}</span>
+        <div class="campo"><label for="pc{{ n }}">Critério do passo {{ n }}</label>
+          <select id="pc{{ n }}" name="passo{{ n }}_criterio"><option value="">O do registro</option>{% for chave, nome in criterios.items() %}<option value="{{ chave }}"{{ ' selected' if chave == f['passo%d_criterio' % n] }}>{{ nome }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="pd{{ n }}">Descrição do passo {{ n }}</label>
+          <input id="pd{{ n }}" name="passo{{ n }}_descricao" value="{{ f['passo%d_descricao' % n] or '' }}" maxlength="150" placeholder="{{ 'Ex.: Apontar até 5 vezes' if n == 1 else '' }}"></div>
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="campo"><label for="obs">Observações</label><textarea id="obs" name="observacoes" maxlength="2000">{{ f.observacoes or '' }}</textarea></div>
+    <div class="acoes-form"><a class="botao secundario" href="{{ url_for('registros.registro', rid=registro.id) if editando else url_for('principal.ficha', pid=p.id, aba='registros') }}">Cancelar</a>
+      <button class="botao">{{ 'Salvar alterações' if editando else 'Criar registro' }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

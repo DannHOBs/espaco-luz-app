@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Termo de consentimento{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><h1>Termo de consentimento</h1></div>
+{{ alerta(msg, msg_ok) }}
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Este é o texto que a recepção imprime para o responsável assinar. Estamos na <strong>versão {{ versao }}</strong>: cada alteração cria uma versão nova, e cada paciente guarda a versão que foi assinada.
+  Troque os trechos entre colchetes pelos dados do paciente automaticamente: [PACIENTE], [NASCIMENTO], [RESPONSAVEL], [CPF_RESPONSAVEL], [CLINICA], [ENCARREGADO], [CONTATO_ENCARREGADO], [DATA]. Separe os parágrafos com uma linha em branco; o primeiro é o título.
+  <strong>O modelo inicial precisa ser revisado por quem entende de proteção de dados e da área da saúde antes de ser usado.</strong> O item 7 usa os dados da clínica preenchidos acima.</div></div>
+<section class="cartao formulario">
+  <h2>Dados da clínica no termo</h2>
+  <p class="nota">Preencha uma vez. Todo termo impresso já sai com o nome da clínica e o contato de proteção de dados (item 7).</p>
+  <form method="post" action="{{ url_for('admin.termo_clinica_salvar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="grade-form">
+      <div class="campo"><label for="clinica_nome">Nome da clínica</label>
+        <input id="clinica_nome" name="clinica_nome" type="text" value="{{ clinica.nome }}" maxlength="{{ limite_dado }}"></div>
+      <div class="campo"><label for="dpo_nome">Responsável pela proteção de dados (nome)</label>
+        <input id="dpo_nome" name="dpo_nome" type="text" value="{{ clinica.encarregado }}" maxlength="{{ limite_dado }}"></div>
+      <div class="campo"><label for="dpo_contato">E-mail ou telefone desse responsável</label>
+        <input id="dpo_contato" name="dpo_contato" type="text" value="{{ clinica.contato }}" maxlength="{{ limite_dado }}"></div>
+      <div class="campo"><label for="clinica_documento">CNPJ ou CPF da clínica (cabeçalho do recibo)</label>
+        <input id="clinica_documento" name="clinica_documento" type="text" value="{{ clinica.documento }}" maxlength="{{ limite_dado }}"></div>
+      <div class="campo"><label for="clinica_endereco">Endereço da clínica (cabeçalho do recibo)</label>
+        <input id="clinica_endereco" name="clinica_endereco" type="text" value="{{ clinica.endereco }}" maxlength="{{ limite_dado }}"></div>
+    </div>
+    <div class="acoes-form"><button class="botao">Salvar dados da clínica</button></div>
+  </form>
+</section>
+<section class="cartao formulario">
+  <h2>Texto do termo</h2>
+  <form method="post" action="{{ url_for('admin.termo_salvar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="campo"><label for="texto">Texto do termo</label>
+      <textarea id="texto" name="texto" rows="24" maxlength="{{ limite }}" required>{{ texto_termo }}</textarea>
+      <small>Até {{ limite }} caracteres.</small></div>
+    <div class="acoes-form"><button class="botao" name="acao" value="salvar">Salvar texto</button>
+      <button class="botao secundario" name="acao" value="padrao" data-confirmar="Voltar para o texto padrão? O texto atual será substituído (uma nova versão será criada)." data-confirmar-titulo="Voltar ao texto padrão" data-confirmar-botao="Voltar ao padrão">Voltar ao texto padrão</button></div>
+  </form>
+</section>
+{% endblock %}

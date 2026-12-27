@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}{{ c.nome }} · RH{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('rh.lista') }}">RH</a> <span aria-hidden="true">/</span> <span>{{ c.nome }}</span></nav>
+<div class="cabecalho-pagina">
+  <h1>{{ c.nome }}{% if not c.ativo %} <span class="chip arquivado">Desligado</span>{% endif %}</h1>
+  <div class="acoes-pagina"><a class="botao" href="{{ url_for('rh.editar', cid=c.id) }}">{{ icone('lapis') }} Editar cadastro</a></div>
+</div>
+{{ alerta(msg, msg_ok) }}
+<section class="cartao">
+  <h2>Identificação</h2>
+  <dl class="dados">
+    <div><dt>CPF</dt><dd>{{ c.cpf_formatado }}</dd></div>
+    <div><dt>RG</dt><dd>{{ c.rg or '—' }}</dd></div>
+    <div><dt>Nascimento</dt><dd>{{ c.nascimento | br if c.nascimento else '—' }}</dd></div>
+    <div><dt>Telefone</dt><dd>{{ c.telefone_formatado or '—' }}</dd></div>
+    <div><dt>E-mail</dt><dd>{{ c.email or '—' }}</dd></div>
+  </dl>
+</section>
+<section class="cartao">
+  <h2>Profissão e vínculo</h2>
+  <dl class="dados">
+    <div><dt>Profissão</dt><dd>{{ c.profissao }}</dd></div>
+    <div><dt>Cargo ou função</dt><dd>{{ c.cargo or '—' }}</dd></div>
+    <div><dt>Conselho profissional</dt><dd>{{ c.conselho or 'Nenhum' }}</dd></div>
+    <div><dt>Admissão</dt><dd>{{ c.admissao | br if c.admissao else '—' }}</dd></div>
+    {% if not c.ativo %}<div><dt>Desligamento</dt><dd>{{ c.desligamento | br if c.desligamento else 'sem data' }}</dd></div>{% endif %}
+  </dl>
+</section>
+<section class="cartao">
+  <h2>Documentos e salário</h2>
+  <p class="nota">Em breve: envio de RG, CPF e carteira do conselho, e o histórico de salário deste colaborador.</p>
+</section>
+{% endblock %}

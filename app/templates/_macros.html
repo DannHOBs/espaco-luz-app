@@ -1,0 +1,79 @@
+{% macro icone(nome) %}<svg class="icone" aria-hidden="true" focusable="false"><use href="#i-{{ nome }}"/></svg>{% endmacro %}
+
+{% macro logo() %}<img class="logo" src="{{ url_for('static', filename='logo-pequeno.png') }}" alt="" width="40" height="40">{% endmacro %}
+
+{% macro alerta(msg, ok=False) %}{% if msg %}<div class="alerta {{ 'ok' if ok else 'erro' }}" role="{{ 'status' if ok else 'alert' }}">{{ msg }}</div>{% endif %}{% endmacro %}
+
+{% macro chip_status(s) %}<span class="chip {{ s }}">{{ {'agendado': 'Agendado', 'realizado': 'Realizado', 'faltou': 'Faltou', 'cancelado': 'Cancelado'}.get(s, s) }}</span>{% endmacro %}
+
+{% macro chip_confirmacao(a) %}{% if a.status == 'agendado' and a.confirmado_em %}<span class="chip confirmado">Confirmado</span>{% endif %}{% endmacro %}
+
+{% macro chip_cobranca(s) %}<span class="chip cob-{{ s }}">{{ situacoes_cobranca.get(s, s) }}</span>{% endmacro %}
+
+{% macro icone_status(s) %}{{ icone({'agendado': 'relogio', 'realizado': 'check', 'faltou': 'alerta', 'cancelado': 'fechar'}.get(s, 'relogio')) }}{% endmacro %}
+
+{% macro botoes_status(a, com_evolucao=True) %}
+  {% if a.status == 'agendado' %}
+    {% if com_evolucao and usuario.perfil == 'profissional' and usuario.especialidade_id %}<a class="botao pequeno" href="{{ url_for('principal.relatorio_novo', aid=a.id) }}">Registrar evolução</a>{% endif %}
+    <form method="post" action="{{ url_for('principal.agenda_status', aid=a.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="realizado">
+      <input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}">
+      <button class="botao pequeno secundario">Marcar realizado</button></form>
+    <form method="post" action="{{ url_for('principal.agenda_status', aid=a.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="faltou">
+      <input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}">
+      <button class="botao pequeno secundario" data-confirmar="Registrar que {{ a.nome }} faltou ao atendimento de {{ a.data | br }} às {{ a.hora }}?" data-confirmar-titulo="Registrar falta" data-confirmar-botao="Registrar falta">Faltou</button></form>
+    <form method="post" action="{{ url_for('principal.agenda_status', aid=a.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="status" value="cancelado">
+      <input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}">
+      <button class="botao pequeno perigo" data-confirmar="Cancelar o atendimento de {{ a.nome }} em {{ a.data | br }} às {{ a.hora }}?" data-confirmar-titulo="Cancelar atendimento" data-confirmar-botao="Cancelar atendimento">Cancelar</button></form>
+  {% endif %}
+{% endmacro %}
+
+{% macro linha_agenda(a, mostrar_data=False) %}
+<li class="linha-agenda {{ a.status }}">
+  <div class="hora">{% if mostrar_data %}<small>{{ a.data | br }}</small>{% endif %}<strong>{{ a.hora }}</strong></div>
+  <div class="info">
+    <a href="{{ url_for('principal.ficha', pid=a.paciente_id) }}"><strong>{{ a.nome }}</strong></a>
+    {% if a.retomar %}<p class="retomar"><strong>Retomar:</strong> {{ a.retomar }}</p>{% endif %}
+    <div class="meta"><span class="chip">{{ a.tipo }}</span> {{ chip_status(a.status) }} {{ chip_confirmacao(a) }}
+      {% if a.profissional_nome %}<span class="nota">com {{ a.profissional_nome }} ({{ a.profissional_especialidade }})</span>{% endif %}</div>
+  </div>
+  {% if a.status == 'agendado' %}<div class="acoes">
+    {% if usuario.perfil == 'profissional' and usuario.especialidade_id %}<a class="botao pequeno destaque" href="{{ url_for('principal.relatorio_novo', aid=a.id) }}">Registrar evolução</a>{% endif %}
+    <details class="mais"><summary class="botao pequeno secundario">Opções</summary><div class="mais-lista">
+      <a class="botao pequeno secundario" href="{{ url_for('principal.atendimento', aid=a.id) }}">Confirmar ou reagendar</a>{{ botoes_status(a, False) }}</div></details></div>{% endif %}
+</li>
+{% endmacro %}
+
+{% macro linha_a_confirmar(a) %}
+<li class="linha-agenda agendado">
+  <div class="hora"><small>{{ a.data | br }}</small><strong>{{ a.hora }}</strong></div>
+  <div class="info">
+    <a href="{{ url_for('principal.ficha', pid=a.paciente_id) }}"><strong>{{ a.nome }}</strong></a>
+    <div class="meta"><span class="chip">{{ a.tipo }}</span>
+      {% if a.profissional_nome %}<span class="nota">com {{ a.profissional_nome }} ({{ a.profissional_especialidade }})</span>{% endif %}</div>
+  </div>
+  <div class="acoes"><a class="botao pequeno" href="{{ url_for('principal.atendimento', aid=a.id) }}">Confirmar presença</a></div>
+</li>
+{% endmacro %}
+
+{% macro dialogo_evento(e) %}
+<dialog id="dlg-ev-{{ e.id }}" class="dialogo estreito" aria-labelledby="dlg-ev-{{ e.id }}-t">
+  <div class="dialogo-topo"><h2 id="dlg-ev-{{ e.id }}-t" class="nome-paciente">{{ e.nome }}</h2>
+    <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+  <div class="dialogo-corpo">
+    <dl class="dados compacto">
+      <div><dt>Data e horário</dt><dd>{{ e.data | br }} · {{ e.rotulo }}</dd></div>
+      <div><dt>Atendimento</dt><dd>{{ e.tipo }}</dd></div>
+      <div><dt>Profissional</dt><dd>{% if e.profissional_nome %}{{ e.profissional_nome }} <span class="nota">({{ e.profissional_especialidade }})</span>{% else %}<span class="nota">a definir</span>{% endif %}</dd></div>
+      <div><dt>Situação</dt><dd>{{ chip_status(e.status) }} {{ chip_confirmacao(e) }}{% if e.atrasado %} <span class="nota">sem baixa: marque como realizado, faltou ou cancelado</span>{% endif %}</dd></div>
+    </dl>
+  </div>
+  <div class="dialogo-rodape acoes-dialogo">
+    <a class="botao pequeno secundario" href="{{ url_for('principal.ficha', pid=e.paciente_id) }}">Abrir ficha</a>
+    <a class="botao pequeno secundario" href="{{ url_for('principal.atendimento', aid=e.id) }}">{{ 'Confirmar ou reagendar' if e.status == 'agendado' else 'Detalhes' }}</a>
+    {{ botoes_status(e) }}
+  </div>
+</dialog>
+{% endmacro %}

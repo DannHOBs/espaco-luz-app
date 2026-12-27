@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% macro campo(id, rotulo, obrig=False, tipo='text', maxlen=80, modo=None, ajuda=None, lista=None) %}
+<div class="campo"><label for="{{ id }}">{{ rotulo }}{% if obrig %} <span class="obrig" aria-hidden="true">*</span>{% endif %}</label>
+  <input id="{{ id }}" name="{{ id }}" type="{{ tipo }}" value="{{ v.get(id, '') }}" maxlength="{{ maxlen }}" autocomplete="off"{% if modo %} inputmode="{{ modo }}"{% endif %}{% if lista %} list="{{ lista }}"{% endif %}{{ ' required' if obrig }}>
+  {% if ajuda %}<small>{{ ajuda }}</small>{% endif %}</div>
+{% endmacro %}
+{% block titulo %}{{ 'Editar colaborador' if c else 'Novo colaborador' }}{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('rh.lista') }}">RH</a> <span aria-hidden="true">/</span>
+  {% if c %}<a href="{{ url_for('rh.ficha', cid=c.id) }}">{{ c.nome }}</a> <span aria-hidden="true">/</span> <span>Editar</span>{% else %}<span>Novo colaborador</span>{% endif %}</nav>
+<div class="cabecalho-pagina"><h1>{{ 'Editar colaborador' if c else 'Novo colaborador' }}</h1></div>
+{% if erros %}
+<div class="alerta erro" role="alert"><div><strong>Não foi possível salvar.</strong> Corrija e tente de novo:
+  <ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% if duplicado %}<p>Cadastro existente: <a href="{{ url_for('rh.ficha', cid=duplicado.id) }}">{{ duplicado.nome }}</a>{% if not duplicado.ativo %} (desligado: reative em vez de cadastrar de novo){% endif %}.</p>{% endif %}
+</div></div>
+{% endif %}
+<form method="post" action="{{ url_for('rh.editar_salvar', cid=c.id) if c else url_for('rh.novo_salvar') }}" class="cadastro" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <p class="ajuda">Os campos com <span class="obrig" aria-hidden="true">*</span> são obrigatórios. Os demais podem ficar em branco.</p>
+
+  <section class="cartao"><fieldset><legend>Identificação</legend>
+    <div class="grade-form">
+      {{ campo('nome', 'Nome completo', True, maxlen=80) }}
+      {{ campo('cpf', 'CPF', True, maxlen=14, modo='numeric', ajuda='Pode digitar com ou sem pontos.') }}
+      {{ campo('rg', 'RG', maxlen=20) }}
+      {{ campo('nascimento', 'Data de nascimento', tipo='date', maxlen=10) }}
+      {{ campo('telefone', 'Telefone', tipo='tel', maxlen=20, modo='tel', ajuda='Com DDD. Exemplo: (12) 91234-5678.') }}
+      {{ campo('email', 'E-mail', tipo='email', maxlen=100) }}
+    </div></fieldset></section>
+
+  <section class="cartao"><fieldset><legend>Profissão e conselho</legend>
+    <div class="grade-form">
+      {{ campo('profissao', 'Profissão', True, maxlen=60, lista='lista-profissoes', ajuda='Escolha uma sugestão ou digite outra.') }}
+      <datalist id="lista-profissoes">{% for p in profissoes %}<option value="{{ p }}">{% endfor %}</datalist>
+      {{ campo('cargo', 'Cargo ou função', maxlen=60, ajuda='Opcional. Exemplo: Coordenadora clínica.') }}
+      <div class="campo"><label for="conselho_sigla">Conselho profissional</label>
+        <select id="conselho_sigla" name="conselho_sigla"><option value="">Nenhum (profissão sem conselho)</option>{% for sigla, nome in conselhos.items() %}<option value="{{ sigla }}"{{ ' selected' if v.get('conselho_sigla') == sigla }}>{{ nome }}</option>{% endfor %}</select></div>
+      {{ campo('conselho_numero', 'Número no conselho', maxlen=20, ajuda='Exemplo: 06/12345.') }}
+      <div class="campo"><label for="conselho_uf">Estado (UF) do conselho</label>
+        <select id="conselho_uf" name="conselho_uf"><option value="">Escolha</option>{% for u in ufs %}<option{{ ' selected' if v.get('conselho_uf') == u }}>{{ u }}</option>{% endfor %}</select></div>
+    </div></fieldset></section>
+
+  <section class="cartao"><fieldset><legend>Vínculo com a clínica</legend>
+    <div class="grade-form">
+      {{ campo('admissao', 'Data de admissão', tipo='date', maxlen=10) }}
+      {% if c %}
+      {{ campo('desligamento', 'Data de desligamento', tipo='date', maxlen=10, ajuda='Preencha só se a pessoa saiu da clínica.') }}
+      <div class="campo"><label class="chk"><input type="checkbox" name="ativo" value="1"{{ ' checked' if v.get('ativo') == '1' }}> Trabalha na clínica (ativo)</label>
+        <small>Desmarque quando a pessoa sair. O cadastro não é apagado: ele fica guardado e pode ser reativado.</small></div>
+      {% endif %}
+    </div></fieldset></section>
+
+  <div class="acoes-form">
+    <button class="botao">{{ 'Salvar alterações' if c else 'Cadastrar colaborador' }}</button>
+    <a class="botao secundario" href="{{ url_for('rh.ficha', cid=c.id) if c else url_for('rh.lista') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

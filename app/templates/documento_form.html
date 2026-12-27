@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alerta %}
+{% block titulo %}Enviar relatório{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id) }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>Enviar relatório</span></nav>
+<div class="cabecalho-pagina"><h1>Enviar relatório</h1></div>
+{{ alerta(erro) }}
+<section class="cartao formulario">
+  <form method="post" action="{{ url_for('documentos.enviar', pid=p.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="paciente-destaque">Paciente: <strong class="nome-paciente">{{ p.nome }}</strong></p>
+    <div class="campo"><label for="ti">Título</label><input id="ti" name="titulo" type="text" value="{{ f.titulo }}" minlength="3" maxlength="120" required>
+      <p class="nota">Não coloque dados pessoais do paciente no título além do necessário: ele aparece na lista.</p></div>
+    <div class="linha-campos">
+      <div class="campo"><label for="tp">Tipo</label>
+        <select id="tp" name="tipo">{% for chave, nome in tipos.items() %}<option value="{{ chave }}"{{ ' selected' if chave == f.tipo }}>{{ nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="da">Data do documento</label><input id="da" name="data" type="date" value="{{ f.data }}" max="{{ hoje }}" required></div>
+    </div>
+    <div class="campo"><label for="ar">Arquivo</label><input id="ar" name="arquivo" type="file" accept="{{ extensoes }}" required>
+      <p class="nota">PDF, Word (.docx), JPG ou PNG, até {{ limite_mb }} MB.</p></div>
+    <div class="acoes-form"><a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id, aba='documentos') }}">Cancelar</a><button class="botao">Enviar relatório</button></div>
+  </form>
+</section>
+{% endblock %}

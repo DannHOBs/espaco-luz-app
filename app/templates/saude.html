@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titulo %}Saúde do sistema{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina"><div><h1>Saúde do sistema</h1>
+  <p class="sub">Um resumo do que precisa de atenção. Nenhum dado de paciente aparece aqui.</p></div></div>
+
+{% if geral == 'ok' %}<div class="alerta ok" role="status">{{ icone('check') }}<div><strong>{{ frase }}</strong></div></div>
+{% elif geral == 'aviso' %}<div class="alerta aviso" role="status">{{ icone('alerta') }}<div><strong>{{ frase }}</strong> Veja as dicas abaixo.</div></div>
+{% else %}<div class="alerta erro" role="alert">{{ icone('alerta') }}<div><strong>{{ frase }}</strong> Veja as dicas abaixo.</div></div>{% endif %}
+
+<section class="cartao" aria-labelledby="t-itens">
+  <h2 id="t-itens" class="so-leitor">Itens conferidos</h2>
+  <ul class="lista-saude">
+  {% for i in itens %}
+    <li class="saude-{{ i.situacao }}">
+      <div class="saude-topo"><strong>{{ i.titulo }}</strong> <span class="chip saude-{{ i.situacao }}">{{ i.rotulo }}</span></div>
+      <p>{{ i.valor }}</p>
+      {% if i.dica %}<p class="nota">{{ i.dica }}</p>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="cartao" aria-labelledby="t-conferir">
+  <h2 id="t-conferir">Conferir a integridade agora</h2>
+  <p class="nota">Lê o banco de dados inteiro procurando danos e confere a sequência de selos do registro de acessos.
+    Num banco grande pode levar alguns segundos. Nada é alterado.</p>
+  <form method="post" action="{{ url_for('admin.saude_conferir') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="botao secundario">{{ icone('escudo') }} {{ 'Conferir de novo' if conferido else 'Conferir agora' }}</button></form>
+</section>
+
+<section class="cartao" aria-labelledby="t-info">
+  <h2 id="t-info">Informações para o suporte</h2>
+  <dl class="info-tecnica">{% for nome, valor in informacoes %}<dt>{{ nome }}</dt><dd><code class="caminho">{{ valor }}</code></dd>{% endfor %}</dl>
+</section>
+{% endblock %}

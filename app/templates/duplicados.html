@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% block titulo %}Cadastros com o mesmo nome{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span> <span>Mesmo nome</span></nav>
+<div class="cabecalho-pagina"><h1>Cadastros com o mesmo nome</h1></div>
+<div class="alerta info" role="note">{{ icone('escudo') }}<div>Estes pacientes têm o mesmo nome (ignorando acentos e maiúsculas). Podem ser pessoas diferentes (homônimos) ou o mesmo paciente cadastrado duas vezes. <strong>O sistema nunca junta nem apaga cadastros sozinho.</strong> Abra cada ficha e decida: se for duplicata, arquive a repetida (o histórico fica guardado).</div></div>
+{% for grupo in grupos %}
+<section class="cartao"><h2>{{ grupo[0].nome }}</h2>
+  <ul class="lista-simples">
+  {% for m in grupo %}
+    <li><a href="{{ url_for('principal.ficha', pid=m.id) }}">Ficha nº {{ m.id }}</a>
+      · {% if m.data_nascimento %}nascido(a) em {{ m.data_nascimento | br }}{% elif m.idade is not none %}{{ m.idade }} anos (sem data de nascimento){% else %}sem data de nascimento{% endif %}
+      · {{ m.servico }} · cadastrado em {{ (m.criado or '')[:10] | br }}{% if not m.ativo %} · <span class="chip arquivado">Arquivado</span>{% endif %}</li>
+  {% endfor %}
+  </ul></section>
+{% else %}
+<p class="vazio">Nenhum cadastro repetido encontrado.</p>
+{% endfor %}
+{% endblock %}

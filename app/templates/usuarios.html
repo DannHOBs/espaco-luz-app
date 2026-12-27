@@ -1,22 +1,41 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icone, alerta %}
+{% block titulo %}Usuários{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Usuários</h1>
-{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
-{% for u in usuarios %}
-<div class="card"><div class="row"><div><a href="{{ url_for('admin.usuario_editar', uid=u.id) }}"><b>{{ u.nome }}</b></a>
-<br><span class="nota">{{ u.usuario }} · {{ perfis[u.perfil] }}{% if u.especialidade %} · {{ u.especialidade }}{% endif %}</span></div>
-{% if not u.ativo %}<span class="chip cancelado">inativo</span>{% endif %}</div></div>
-{% endfor %}
-<div class="card"><form method="post" action="{{ url_for('admin.usuario_novo') }}">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<h2 class="sub">Novo usuário</h2>
-<label for="nm">Nome completo</label><input id="nm" name="nome" maxlength="80" required>
-<label for="lg">Login (letras minúsculas, sem espaços)</label><input id="lg" name="login" maxlength="40" autocomplete="off" required>
-<label for="pf">Perfil</label>
-<select id="pf" name="perfil">{% for k, v in perfis.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-<label for="es">Especialidade (só para Profissional)</label>
-<select id="es" name="especialidade"><option value="">—</option>{% for e in especialidades %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select>
-<label for="sn">Senha provisória (mínimo 10 caracteres)</label><input id="sn" name="senha" type="password" autocomplete="new-password" required>
-<button>Criar usuário</button></form></div>
+<div class="cabecalho-pagina">
+  <h1>Usuários</h1>
+  <button class="botao" type="button" data-abrir-dialogo="dlg-usuario">{{ icone('mais') }} Novo usuário</button>
+</div>
+{{ alerta(msg, msg_ok) }}
+<section class="cartao"><div class="rolagem"><table class="tabela">
+  <thead><tr><th scope="col">Nome</th><th scope="col">Login</th><th scope="col">Perfil</th><th scope="col">Horários de atendimento</th><th scope="col">Situação</th></tr></thead>
+  <tbody>{% for u in usuarios %}<tr>
+    <td><a href="{{ url_for('admin.usuario_editar', uid=u.id) }}"><strong>{{ u.nome }}</strong></a></td>
+    <td>{{ u.usuario }}</td>
+    <td>{{ perfis[u.perfil] }}{% if u.especialidade %} <span class="nota">· {{ u.especialidade }}</span>{% endif %}{% if u.perfil == 'profissional' and u.acesso_financeiro %} <span class="nota">· financeiro</span>{% endif %}</td>
+    <td class="nota">{% if u.perfil == 'profissional' %}{{ resumos[u.id] if u.id in resumos else 'horários não definidos' }}{% else %}—{% endif %}</td>
+    <td>{% if u.ativo %}<span class="chip realizado">Ativo</span>{% else %}<span class="chip cancelado">Inativo</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}
+{% block dialogos %}
+<dialog id="dlg-usuario" class="dialogo largo" aria-labelledby="dlg-usuario-titulo">
+  <form method="post" action="{{ url_for('admin.usuario_novo') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="dialogo-topo"><h2 id="dlg-usuario-titulo">Novo usuário</h2>
+      <button type="button" class="fechar" data-fechar-dialogo aria-label="Fechar">{{ icone('fechar') }}</button></div>
+    <div class="dialogo-corpo">
+      <div class="campo"><label for="nm">Nome completo</label><input id="nm" name="nome" maxlength="80" required></div>
+      <div class="campo"><label for="lg">Login (letras minúsculas, sem espaços)</label><input id="lg" name="login" maxlength="40" autocomplete="off" required></div>
+      <div class="campo"><label for="pf">Perfil</label>
+        <select id="pf" name="perfil">{% for k, v in perfis.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="es">Especialidade (só para Profissional)</label>
+        <select id="es" name="especialidade"><option value="">—</option>{% for e in especialidades %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="sn">Senha provisória (mínimo 10 caracteres)</label><input id="sn" name="senha" type="password" autocomplete="new-password" required></div>
+      <label class="chk"><input type="checkbox" name="acesso_financeiro" value="1"> Pode acessar o financeiro (só vale para Profissional)</label>
+      {% include "_disponibilidade_campos.html" %}
+    </div>
+    <div class="dialogo-rodape"><button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button><button class="botao">Criar usuário</button></div>
+  </form>
+</dialog>
 {% endblock %}

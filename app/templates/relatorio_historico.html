@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icone %}
+{% macro quando(dt) %}{% if dt %}{{ dt[:10] | br }}{% if dt[11:16] %} às {{ dt[11:16] }}{% endif %}{% else %}data não registrada{% endif %}{% endmacro %}
+{% block titulo %}Histórico da evolução{% endblock %}
+{% block conteudo %}
+<nav class="migalhas" aria-label="Você está em"><a href="{{ url_for('principal.pacientes') }}">Pacientes</a> <span aria-hidden="true">/</span>
+  <a href="{{ url_for('principal.ficha', pid=p.id, aba='evolucoes') }}">{{ p.nome }}</a> <span aria-hidden="true">/</span> <span>Histórico da evolução</span></nav>
+<div class="cabecalho-pagina"><h1>Histórico da evolução de {{ r.data | br }}</h1></div>
+<p class="nota">Escrita por {{ r.autor_nome or 'autor não registrado' }}{% if r.autor_especialidade %} · {{ r.autor_especialidade }}{% endif %}.
+  Cada vez que a evolução é editada, a versão anterior fica guardada aqui. Nada desta tela pode ser alterado ou apagado.</p>
+{% if sem_registro_antigo %}<div class="alerta aviso" role="note">Esta evolução foi editada em {{ quando(versoes[-1].escrita_em) }}, antes de o programa guardar o histórico. O texto anterior a essa edição não foi guardado.</div>{% endif %}
+{% for v in versoes %}
+<article class="relatorio versao-evolucao{{ ' atual' if v.atual }}" aria-labelledby="v{{ v.versao }}">
+  <header><strong id="v{{ v.versao }}">Versão {{ v.versao }}{% if v.atual %} (atual){% endif %}</strong>
+    <span><span class="chip">{{ v.tipo }}</span> <span class="chip realizado">{{ v.desempenho }}</span></span></header>
+  <p class="nota">{{ 'Escrita' if v.original else 'Editada' }} em {{ quando(v.escrita_em) }}{% if v.escrita_por_nome %} por {{ v.escrita_por_nome }}{% endif %}{% if not v.atual %} · substituída em {{ quando(v.substituida_em) }}{% endif %}</p>
+  {% if v.mudou %}<p class="mudou"><strong>O que mudou em relação à versão {{ v.versao - 1 }}:</strong> {{ v.mudou | join(', ') }}.</p>{% endif %}
+  <h3>Data do atendimento</h3><p class="txt">{{ v.data | br }}</p>
+  <h3>Objetivos</h3><p class="txt">{{ v.objetivos }}</p>
+  {% if v.observacoes %}<h3>Observações</h3><p class="txt">{{ v.observacoes }}</p>{% endif %}
+  {% if v.retomar and r.autor_id == usuario.id %}<h3>Para retomar na próxima sessão</h3><p class="txt">{{ v.retomar }}</p>{% endif %}
+  {% if v.orientacao_familia %}<h3>Orientações para a família</h3><p class="txt">{{ v.orientacao_familia }}</p>{% endif %}
+</article>
+{% endfor %}
+<p><a class="botao secundario" href="{{ url_for('principal.ficha', pid=p.id, aba='evolucoes') }}">Voltar para as evoluções</a></p>
+{% endblock %}

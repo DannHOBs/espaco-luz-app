@@ -1,12 +1,16 @@
 {% extends "base.html" %}
+{% from "_macros.html" import alerta %}
+{% block titulo %}Minha senha{% endblock %}
 {% block conteudo %}
-{% include "_menu.html" %}
-<h1>Minha senha</h1>
-{% if msg %}<p class="{{ 'ok' if msg_ok else 'erro' }}">{{ msg }}</p>{% endif %}
-<div class="card"><form method="post">
-<input type="hidden" name="csrf" value="{{ csrf_token() }}">
-<label for="a">Senha atual</label><input id="a" name="atual" type="password" autocomplete="current-password" required>
-<label for="n">Nova senha (mínimo 10 caracteres)</label><input id="n" name="nova" type="password" autocomplete="new-password" required>
-<label for="r">Repita a nova senha</label><input id="r" name="repita" type="password" autocomplete="new-password" required>
-<button>Alterar senha</button></form></div>
+<div class="cabecalho-pagina"><h1>Minha senha</h1></div>
+{{ alerta(msg, msg_ok) }}
+<section class="cartao formulario estreito-form">
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="campo"><label for="a">Senha atual</label><input id="a" name="atual" type="password" autocomplete="current-password" required></div>
+    <div class="campo"><label for="n">Nova senha (mínimo 10 caracteres)</label><input id="n" name="nova" type="password" autocomplete="new-password" required></div>
+    <div class="campo"><label for="r">Repita a nova senha</label><input id="r" name="repita" type="password" autocomplete="new-password" required></div>
+    <div class="acoes-form"><button class="botao">Alterar senha</button></div>
+  </form>
+</section>
 {% endblock %}

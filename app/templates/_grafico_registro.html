@@ -1,0 +1,35 @@
+{# Gráfico de linha do registro de treino de habilidade (padrão ABA). Os números vêm prontos de habilidades.montar_grafico. #}
+{% macro grafico_registro(g, titulo, id) %}
+{% if g %}
+<div class="grafico-aba rolagem">
+<svg viewBox="0 0 {{ g.largura }} {{ g.altura }}" width="{{ g.largura }}" height="{{ g.altura }}" role="img" aria-labelledby="{{ id }}-t {{ id }}-d" class="grafico-svg">
+  <title id="{{ id }}-t">{{ titulo }}</title>
+  <desc id="{{ id }}-d">Acertos por sessão, de 0 a {{ g.tentativas }}. Critério: {{ g.meta }} acerto{{ '' if g.meta == 1 else 's' }} ou mais. {% for p in g.pontos %}{{ p.rotulo }} ({{ p.data | br }}): {{ p.acertos }}. {% endfor %}</desc>
+  {% for t in g.eixo_y %}
+  <line class="g-grade" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+  <text class="g-rotulo" x="{{ g.esq - 8 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.valor }}</text>
+  {% endfor %}
+  <line class="g-eixo" x1="{{ g.esq }}" x2="{{ g.esq }}" y1="{{ g.topo }}" y2="{{ g.chao }}"/>
+  <line class="g-eixo" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ g.chao }}" y2="{{ g.chao }}"/>
+  <text class="g-rotulo" x="12" y="{{ g.meio_y }}" text-anchor="middle" transform="rotate(-90 12 {{ g.meio_y }})">Acertos</text>
+  <line class="g-meta" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ g.meta_y }}" y2="{{ g.meta_y }}"/>
+  <text class="g-meta-texto" x="{{ g.dir }}" y="{{ g.meta_y - 5 }}" text-anchor="end">critério</text>
+  {% for x in g.divisoes %}
+  <line class="g-fase" x1="{{ x }}" x2="{{ x }}" y1="{{ g.topo - 20 }}" y2="{{ g.chao }}"/>
+  {% endfor %}
+  {% for f in g.fases %}
+  <text class="g-fase-texto" x="{{ f.x }}" y="{{ g.y_fase }}" text-anchor="middle">{{ f.nome }}</text>
+  <polyline class="g-linha{{ ' base' if f.base }}" points="{{ f.linha }}"/>
+  {% endfor %}
+  {% for p in g.pontos %}
+  <circle class="g-ponto{{ ' base' if p.base }}{{ ' atingiu' if p.atingiu }}" cx="{{ p.x }}" cy="{{ p.y }}" r="5"><title>{{ p.rotulo }} · {{ p.data | br }}{% if p.passo %} · Passo {{ p.passo }}{% endif %}: {{ p.acertos }} de {{ g.tentativas }}</title></circle>
+  <text class="g-rotulo" x="{{ p.x }}" y="{{ g.y_rotulo }}" text-anchor="middle">{{ p.rotulo_curto }}</text>
+  {% if g.mostrar_datas %}<text class="g-data" x="{{ p.x }}" y="{{ g.y_data }}" text-anchor="middle">{{ p.data[8:10] }}/{{ p.data[5:7] }}</text>{% endif %}
+  {% endfor %}
+</svg>
+</div>
+<p class="legenda-grafico nota"><span class="marca-legenda base" aria-hidden="true"></span> Linha de base · <span class="marca-legenda" aria-hidden="true"></span> Sessão · <span class="marca-legenda atingiu" aria-hidden="true"></span> No critério ({{ g.meta }} de {{ g.tentativas }} ou mais) · linha tracejada vertical = troca de fase</p>
+{% else %}
+<p class="vazio">Ainda não há sessões lançadas. O gráfico aparece a partir da primeira sessão.</p>
+{% endif %}
+{% endmacro %}

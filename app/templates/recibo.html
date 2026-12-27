@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recibo nº {{ pg.id }} · {{ paciente.nome }}</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="pagina-termo pagina-recibo" data-inatividade="{{ segundos_inatividade }}">
+<div class="barra-termo nao-imprime">
+  <a class="botao secundario" href="{{ url_for('financeiro.ver', cid=c.id) }}">Voltar para a cobrança</a>
+  <button class="botao" type="button" data-imprimir>Imprimir</button>
+  {% if not clinica.documento or not clinica.endereco %}<p class="alerta erro">O CNPJ ou o endereço da clínica ainda não foi preenchido: o cabeçalho do recibo sairá incompleto.{% if usuario.perfil == 'administrador' %} <a href="{{ url_for('admin.termo_editar') }}">Preencher agora</a>{% else %} Peça ao administrador para preencher em Termo.{% endif %}</p>{% endif %}
+  <p class="nota">Este recibo é só para impressão: o programa não guarda arquivo nem emite nota fiscal. Dica: escolha "Microsoft Print to PDF" para salvar em arquivo.</p>
+</div>
+<article class="folha-termo folha-recibo">
+  <img class="marca-dagua" src="{{ url_for('static', filename='logo.png') }}" alt="" width="512" height="512">
+  {% if pg.estornado_em %}<p class="faixa-cancelado">RECIBO CANCELADO · pagamento estornado em {{ pg.estornado_em[8:10] }}/{{ pg.estornado_em[5:7] }}/{{ pg.estornado_em[0:4] }}</p>{% endif %}
+  <header class="cabecalho-termo"><strong>{{ clinica.nome }}</strong>
+    {% if clinica.documento %}<br>CNPJ/CPF: {{ clinica.documento }}{% endif %}{% if clinica.endereco %}<br>{{ clinica.endereco }}{% endif %}</header>
+  <h1>Recibo nº {{ pg.id }}{% if via > 1 %} <span class="via">· {{ via }}ª via</span>{% endif %}</h1>
+  <p class="valor-recibo">{{ pg.valor_centavos | real }}</p>
+  <p>Recebemos de <strong>{{ pagador }}</strong>{% if pagador_cpf %}, CPF {{ pagador_cpf }}{% endif %}, a quantia de <strong>{{ pg.valor_centavos | real }}</strong> ({{ extenso }}), referente a <strong>{{ c.descricao }}</strong>, do paciente <strong>{{ paciente.nome }}</strong>.</p>
+  <dl class="dados-recibo">
+    <div><dt>Forma de pagamento</dt><dd>{{ forma }}</dd></div>
+    <div><dt>Data do pagamento</dt><dd>{{ pg.pago_em | br }}</dd></div>
+    <div><dt>Valor da cobrança</dt><dd>{{ c.valor_centavos | real }}</dd></div>
+    <div><dt>Situação da cobrança</dt><dd>{% if c.situacao == 'paga' %}Quitada{% elif c.status == 'ativa' %}Saldo restante: {{ saldo | real }}{% else %}Cancelada{% endif %}</dd></div>
+  </dl>
+  <p class="local-data">Taubaté, {{ pg.pago_em[8:10] }}/{{ pg.pago_em[5:7] }}/{{ pg.pago_em[0:4] }}.</p>
+  <div class="assinaturas"><div class="assinatura"><span class="linha-assinatura"></span><p>{{ clinica.nome }}<br>Recebido por {{ pg.recebido_por }}</p></div></div>
+  <footer class="rodape-termo">Recibo nº {{ pg.id }} · cobrança nº {{ c.id }} · Emitido em {{ hoje.strftime('%d/%m/%Y') }}</footer>
+</article>
+</body>
+</html>
