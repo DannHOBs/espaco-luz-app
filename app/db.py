@@ -4,6 +4,7 @@ A versão do esquema fica gravada no próprio banco (PRAGMA user_version).
 Ao abrir um banco antigo que já tem dados, o programa faz uma CÓPIA dele
 (pasta "backups") antes de migrar para a versão nova.
 """
+import logging
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from . import auditoria, cadastro
 from .calendario import minutos
 
 VERSAO_ESQUEMA = 15
+log = logging.getLogger("espacoluz.db")
 
 ESQUEMA_V1 = """
 CREATE TABLE usuarios (
@@ -660,12 +662,11 @@ BEGIN SELECT RAISE(ABORT, 'Um salário só pode ser cancelado: valor e data não
 # - pacientes.valor_sessao_centavos: usado só pelo fechamento do mês (particular). Mudar o valor não mexe no que já
 #   foi cobrado: as cobranças continuam imutáveis.
 # - lista_espera: quem ainda não é paciente. Só o essencial para ligar de volta, sem dado clínico.
-MIGRACAO_14_PARA_15 = """
-ALTER TABLE relatorios ADD COLUMN retomar TEXT;
-ALTER TABLE pacientes ADD COLUMN valor_sessao_centavos INTEGER
-    CHECK (valor_sessao_centavos IS NULL OR valor_sessao_centavos > 0);
-ALTER TABLE relatorios_versoes ADD COLUMN retomar TEXT;
-DROP TRIGGER relatorios_guarda_versao;
+#
+# Esta migração olha o banco antes de agir: em campo existem bancos que passaram por outra 0.15.0 e chegam aqui SEM o
+# histórico de edição das evoluções (relatorios_versoes), ou já com parte dos campos desta versão. O que falta é criado;
+# o que já existe fica como está.
+_GATILHO_GUARDA_VERSAO_15 = """
 CREATE TRIGGER relatorios_guarda_versao AFTER UPDATE ON relatorios
 WHEN NEW.data IS NOT OLD.data OR NEW.tipo IS NOT OLD.tipo OR NEW.objetivos IS NOT OLD.objetivos
   OR NEW.desempenho IS NOT OLD.desempenho OR NEW.observacoes IS NOT OLD.observacoes
@@ -678,7 +679,9 @@ BEGIN
       COALESCE(OLD.editado_em, datetime(OLD.criado, 'localtime')), COALESCE(OLD.editado_por, OLD.autor_id),
       COALESCE(NEW.editado_em, datetime('now', 'localtime')), NEW.editado_por);
 END;
-CREATE TABLE lista_espera (
+"""
+_LISTA_DE_ESPERA_15 = """
+CREATE TABLE IF NOT EXISTS lista_espera (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
     telefone TEXT,
@@ -690,13 +693,41 @@ CREATE TABLE lista_espera (
     criado_por TEXT NOT NULL,
     atualizado_em TEXT
 );
-CREATE INDEX idx_lista_espera_situacao ON lista_espera(situacao, id);
+CREATE INDEX IF NOT EXISTS idx_lista_espera_situacao ON lista_espera(situacao, id);
 """
+
+
+def _colunas(conn, tabela):
+    """Nomes das colunas (conjunto vazio se a tabela não existe). `tabela` vem sempre do próprio banco ou do código."""
+    return {r[1] for r in conn.execute('PRAGMA table_info("%s")' % tabela.replace('"', '""'))}
+
+
+def _migracao_14_para_15(conn):
+    relatorios, partes = _colunas(conn, "relatorios"), []
+    if "editado_por" not in relatorios:
+        partes.append("ALTER TABLE relatorios ADD COLUMN editado_por INTEGER REFERENCES usuarios(id);")
+    if not _colunas(conn, "relatorios_versoes"):
+        log.warning("O banco veio sem o histórico de edição das evoluções: criando agora")
+        partes += ["DROP TRIGGER IF EXISTS %s;" % g for g in (
+            "relatorios_nao_apaga", "relatorios_dono_fixo", "relatorios_guarda_versao",
+            "relatorios_versoes_nao_altera", "relatorios_versoes_nao_apaga")]
+        partes.append(MIGRACAO_11_PARA_12.replace(
+            "ALTER TABLE relatorios ADD COLUMN editado_por INTEGER REFERENCES usuarios(id);", ""))
+    if "retomar" not in relatorios:
+        partes.append("ALTER TABLE relatorios ADD COLUMN retomar TEXT;")
+    if "retomar" not in _colunas(conn, "relatorios_versoes"):
+        partes.append("ALTER TABLE relatorios_versoes ADD COLUMN retomar TEXT;")
+    if "valor_sessao_centavos" not in _colunas(conn, "pacientes"):
+        partes.append("ALTER TABLE pacientes ADD COLUMN valor_sessao_centavos INTEGER "
+                      "CHECK (valor_sessao_centavos IS NULL OR valor_sessao_centavos > 0);")
+    partes += ["DROP TRIGGER IF EXISTS relatorios_guarda_versao;", _GATILHO_GUARDA_VERSAO_15, _LISTA_DE_ESPERA_15]
+    return "\n".join(partes)
+
 
 MIGRACOES = {1: MIGRACAO_1_PARA_2, 2: MIGRACAO_2_PARA_3, 3: MIGRACAO_3_PARA_4, 4: MIGRACAO_4_PARA_5,
              5: MIGRACAO_5_PARA_6, 6: MIGRACAO_6_PARA_7, 7: MIGRACAO_7_PARA_8, 8: MIGRACAO_8_PARA_9,
              9: MIGRACAO_9_PARA_10, 10: MIGRACAO_10_PARA_11, 11: MIGRACAO_11_PARA_12, 12: MIGRACAO_12_PARA_13,
-             13: MIGRACAO_13_PARA_14, 14: MIGRACAO_14_PARA_15}
+             13: MIGRACAO_13_PARA_14, 14: _migracao_14_para_15}
 
 
 class BancoMaisNovoError(Exception):
@@ -716,7 +747,10 @@ def _copia_de_seguranca(conn, caminho, versao):
 
 
 def _migrar(conn, versao):
-    script = "BEGIN;\n%s\nPRAGMA user_version = %d;\nCOMMIT;" % (MIGRACOES[versao], versao + 1)
+    migracao = MIGRACOES[versao]
+    if callable(migracao):                 # depende do que o banco já tem
+        migracao = migracao(conn)
+    script = "BEGIN;\n%s\nPRAGMA user_version = %d;\nCOMMIT;" % (migracao, versao + 1)
     try:
         conn.executescript(script)
     except Exception:
@@ -725,6 +759,57 @@ def _migrar(conn, versao):
         except sqlite3.Error:
             pass
         raise
+
+
+def _estrutura(conn):
+    return {t: _colunas(conn, t) for (t,) in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall()}
+
+
+def _banco_modelo():
+    """Banco vazio, só na memória, com a estrutura exata desta versão."""
+    modelo = sqlite3.connect(":memory:")
+    modelo.create_function("chave_nome", 1, cadastro.chave_nome, deterministic=True)
+    modelo.executescript(ESQUEMA_V1)
+    for versao in range(1, VERSAO_ESQUEMA):
+        _migrar(modelo, versao)
+    return modelo
+
+
+def _criar_tabelas_que_faltam(conn, modelo):
+    """Cria, vazias, as tabelas desta versão que o banco não tem (com seus índices e gatilhos).
+    Não toca em nenhuma tabela que já exista. Ou cria tudo, ou não cria nada."""
+    faltam = sorted(set(_estrutura(modelo)) - set(_estrutura(conn)))
+    if not faltam:
+        return
+    comandos = []
+    for tipo in ("table", "index", "trigger"):
+        for tabela, sql in modelo.execute(
+                "SELECT tbl_name, sql FROM sqlite_master WHERE type = ? AND sql IS NOT NULL ORDER BY rowid", (tipo,)):
+            if tabela in faltam:
+                comandos.append(sql + ";")
+    try:
+        conn.executescript("BEGIN;\n%s\nCOMMIT;" % "\n".join(comandos))
+    except Exception:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    log.warning("Tabelas que faltavam no banco foram criadas: %s", ", ".join(faltam))
+
+
+def diferencas_de_estrutura(conn, modelo):
+    """Compara as tabelas e colunas do banco com as do modelo. Devolve textos só com NOMES de tabelas e colunas,
+    nunca o que está guardado nelas. Serve para o registro técnico, depois de uma atualização."""
+    esperado, atual, textos = _estrutura(modelo), _estrutura(conn), []
+    for t in sorted(set(esperado) | set(atual)):
+        if t not in atual:
+            textos.append("falta a tabela %s" % t)
+        elif t not in esperado:
+            textos.append("tabela a mais: %s (%s)" % (t, ", ".join(sorted(atual[t]))))
+        else:
+            textos += ["falta a coluna %s.%s" % (t, c) for c in sorted(esperado[t] - atual[t])]
+            textos += ["coluna a mais: %s.%s" % (t, c) for c in sorted(atual[t] - esperado[t])]
+    return textos
 
 
 def preparar_banco(caminho):
@@ -750,6 +835,15 @@ def preparar_banco(caminho):
             while versao < VERSAO_ESQUEMA:
                 _migrar(conn, versao)
                 versao += 1
+            if versao_inicial >= 1:
+                log.info("Banco atualizado da versão %d para a %d", versao_inicial, versao)
+                modelo = _banco_modelo()
+                try:
+                    _criar_tabelas_que_faltam(conn, modelo)
+                    for texto in diferencas_de_estrutura(conn, modelo):
+                        log.warning("Estrutura do banco: %s", texto)
+                finally:
+                    modelo.close()
     finally:
         conn.close()
 

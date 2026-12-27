@@ -273,6 +273,73 @@ class TesteMigracaoParaAVersao15(BaseTeste):
             conn.close()
             self.assertEqual(len(list((Path(pasta) / "backups").glob("antes-da-migracao-v14-para-v15-*.db"))), 1)
 
+    def _banco(self, pasta, versao, sql):
+        import sqlite3
+        banco = Path(pasta) / "espacoluz.db"
+        with mock.patch.object(db, "VERSAO_ESQUEMA", versao):
+            db.preparar_banco(str(banco))
+        conn = sqlite3.connect(banco)
+        conn.execute("INSERT INTO pacientes (nome, nome_chave) VALUES ('Antigo', 'antigo')")
+        conn.execute("INSERT INTO relatorios (paciente_id, data, tipo, objetivos, desempenho) VALUES (1, '2026-01-01', 'ABA', 'texto', 'x')")
+        conn.commit()
+        conn.executescript(sql)
+        conn.close()
+        return banco
+
+    def _conferir(self, banco, diferencas=()):
+        import sqlite3
+        conn = sqlite3.connect(banco)
+        self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], db.VERSAO_ESQUEMA)
+        modelo = db._banco_modelo()
+        self.assertEqual(db.diferencas_de_estrutura(conn, modelo), list(diferencas))
+        objetos = "SELECT type, name FROM sqlite_master WHERE type IN ('index', 'trigger') ORDER BY 1, 2"
+        self.assertEqual(conn.execute(objetos).fetchall(), modelo.execute(objetos).fetchall())
+        modelo.close()
+        self.assertEqual(conn.execute("SELECT objetivos FROM relatorios").fetchall(), [("texto",)])
+        conn.execute("UPDATE relatorios SET objetivos = 'novo'")
+        self.assertEqual(conn.execute("SELECT versao, objetivos FROM relatorios_versoes").fetchall(), [(1, "texto")])
+        with self.assertRaises(sqlite3.DatabaseError):
+            conn.execute("DELETE FROM relatorios")
+        conn.close()
+
+    SEM_HISTORICO = """DROP TRIGGER relatorios_guarda_versao; DROP TRIGGER relatorios_versoes_nao_altera;
+        DROP TRIGGER relatorios_versoes_nao_apaga; DROP TABLE relatorios_versoes;"""
+
+    def test_banco_sem_o_historico_das_evolucoes_e_consertado(self):
+        """Caso real (27/12/2026): 'no such table: relatorios_versoes'. Com ou sem a coluna editado_por."""
+        import tempfile
+        for versao in (12, 14):
+            for extra in ("", "DROP TRIGGER relatorios_nao_apaga; DROP TRIGGER relatorios_dono_fixo; "
+                              "ALTER TABLE relatorios DROP COLUMN editado_por;"):
+                with self.subTest(versao=versao, extra=extra), tempfile.TemporaryDirectory() as pasta:
+                    banco = self._banco(pasta, versao, self.SEM_HISTORICO + extra + "CREATE TABLE coisa_antiga (id INTEGER, x TEXT);")
+                    with self.assertLogs("espacoluz.db", "INFO") as registro:
+                        db.preparar_banco(str(banco))
+                    self._conferir(banco, ["tabela a mais: coisa_antiga (id, x)"])
+                    self.assertIn("coisa_antiga", " ".join(registro.output))
+                    self.assertNotIn("Antigo", " ".join(registro.output))
+                    db.preparar_banco(str(banco))          # abrir de novo não muda nada
+
+    def test_outras_tabelas_que_faltam_tambem_sao_criadas(self):
+        """Banco marcado como v14 por outro caminho, sem as tabelas dos passos 15, 17 e do RH."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = self._banco(pasta, 11, "PRAGMA user_version = 14;")
+            db.preparar_banco(str(banco))
+            self._conferir(banco)
+
+    def test_banco_que_ja_tem_os_campos_novos(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = self._banco(pasta, 11, """ALTER TABLE relatorios ADD COLUMN retomar TEXT;
+                ALTER TABLE pacientes ADD COLUMN valor_sessao_centavos INTEGER;
+                CREATE TABLE lista_espera (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, telefone TEXT, servico TEXT,
+                    melhor_horario TEXT, origem TEXT, situacao TEXT NOT NULL DEFAULT 'esperando', criado_em TEXT NOT NULL,
+                    criado_por TEXT NOT NULL, atualizado_em TEXT);
+                PRAGMA user_version = 12;""")
+            db.preparar_banco(str(banco))
+            self._conferir(banco)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,8 @@
 
 Versão local (offline) do sistema de gestão da clínica Espaço Luz, para Windows.
 
+**Correção 0.18.1:** abre também os bancos que passaram por outra 0.15.0 e não tinham o histórico das evoluções.
+
 **Novo no passo 18 (versão 0.18.0): visual novo e rotina mais curta.**
 - **Menu escuro com contadores**, cartões maiores e a letra Nunito (incluída no programa, licença OFL; funciona sem internet).
 - **Hoje** (antes "Início"): sessões do dia em destaque e, ao lado do nome, o que você deixou **para retomar**. Esse
